@@ -3,7 +3,7 @@
   const routes = new Map([
     ['/temponotes/', {id: 'notes', title: 'Temponote'}],
     ['/weight-tracker/', {id: 'weight', title: 'W/SL LOGS'}],
-    ['/targets/', {id: 'targets', title: '🎯', label: 'Targets'}],
+    ['/plans/', {id: 'planner', title: 'PLANS'}],
   ]);
   const links = '.home-page-links a, #notes-navigation a, header .page-links a';
   const regularClick = event =>
@@ -54,7 +54,7 @@
     const frame = document.createElement('iframe');
     frame.className = 'private-route-frame';
     frame.id = 'private-' + route.id + '-frame';
-    frame.title = route.label ?? route.title;
+    frame.title = route.title;
     frame.inert = frame.hidden = true;
     frame.src = path + '?v=PRIVATE_ROUTES_RELEASE';
     const record = {frame, route, visible: false, loaded: false};
@@ -96,8 +96,9 @@
       if (record) showFrame(record, false);
     }
     active = null;
-    document.body.classList.remove('notes-open', 'weight-open', 'targets-open', 'private-route-open');
+    document.body.classList.remove('notes-open', 'weight-open', 'planner-open', 'private-route-open');
     if (host?.id === 'notes') window.dispatchEvent(new CustomEvent('temponotes-visibility', {detail: true}));
+    if (host?.id === 'planner') window.dispatchEvent(new CustomEvent('danki-planner-host-visibility', {detail: true}));
   }
 
   function display(path) {
@@ -116,6 +117,7 @@
     for (const route of routes.values()) document.body.classList.toggle(route.id + '-open', record.route === route);
     document.body.classList.add('private-route-open');
     if (host?.id === 'notes') window.dispatchEvent(new CustomEvent('temponotes-visibility', {detail: false}));
+    if (host?.id === 'planner') window.dispatchEvent(new CustomEvent('danki-planner-host-visibility', {detail: false}));
     document.title = record.route.title;
     showFrame(record, true);
     record.frame.contentWindow?.focus();

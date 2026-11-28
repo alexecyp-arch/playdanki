@@ -1,4 +1,6 @@
-import {createGoalsStore,formatDuration,MONTH_DAYS} from './store.mjs';
+import {createGoalsStore,dueDate,formatDuration,MONTH_DAYS} from './store.mjs';
+import {createLockedStore} from '../temponotes/locked-store.mjs';
+import {unlockNotes} from '../temponotes/locked-crypto.mjs';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
@@ -15,7 +17,9 @@ const durationButtons=[
 ];
 let store,rows=[],synced=false,busy=false,epoch=0;
 const unavailable=()=>busy||!synced||!navigator.onLine;
-const percent=new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1});
+const lockPanel=$('plans-lock'),password=$('plans-password'),lockStatus=$('plans-lock-status');
+const embedded=parent!==window&&window.frameElement?.classList.contains('private-route-frame');
+let visible=!embedded,lockedStore=null,lockSnapshot=null,checking=false,unlockedSalt=null;
 
 function element(tag,className,text){
  const item=document.createElement(tag);
@@ -36,6 +40,12 @@ function render(){
   const details=element('div','monthly-counter-main');
   const heading=element('h3','',goal.name);
   const duration=element('output','goal-duration',formatDuration(goal.days));
+  const due=dueDate(goal.startedOn,goal.days);
+  if(due){
+   const date=element('time','plan-date',due.label);
+   date.dateTime=due.iso;
+   duration.append(' · ',date);
+  }
   const controls=element('div','monthly-counter-controls goal-controls');
   for(const [text,label,delta] of durationButtons){
    const button=element('button','',text);
@@ -53,7 +63,7 @@ function render(){
   remove.type='button';
   remove.disabled=unavailable();
   remove.setAttribute('aria-label','Remove '+goal.name);
-  remove.title='Remove target';
+  remove.title='Remove plan';
   remove.onclick=()=>{
    if(confirm('Remove "'+goal.name+'"?'))save(()=>store.remove(goal.id),'',()=>name.focus());
   };
@@ -62,10 +72,8 @@ function render(){
   const progress=element('div','monthly-progress');
   const bar=element('progress');
   bar.max=longest;bar.value=goal.days;
-  bar.setAttribute('aria-label',goal.name+' duration relative to the longest target');
-  const ratio=goal.days/longest;
-  const label=element('span','',ratio>0&&ratio<.001?'<0.1%':percent.format(ratio));
-  progress.append(bar,label);
+  bar.setAttribute('aria-label',goal.name+' duration relative to the longest plan');
+  progress.append(bar);
   item.append(details,progress,actions);
   fragment.append(item);
  }
@@ -91,11 +99,71 @@ $('goals-form').onsubmit=event=>{
  save(()=>store.add(name.value),'',()=>{name.value='';name.focus();});
 };
 
-function clearAccount(){
- window.dispatchEvent(new Event('danki-private-auth-clearing'));
+function clearPlans(){
  epoch++;store?.dispose();store=null;rows=[];synced=busy=false;
- name.value='';status.textContent='';$('auth-status').textContent='';panel.hidden=true;render();
+ name.value='';status.textContent='';panel.hidden=true;unlockedSalt=null;render();
 }
+function closeAccess(){
+ lockedStore?.dispose();lockedStore=null;lockSnapshot=null;checking=false;
+ password.value='';lockStatus.textContent='';lockPanel.hidden=true;clearPlans();
+}
+function clearAccount(){
+ closeAccess();
+ $('auth-status').textContent='';
+ window.dispatchEvent(new Event('danki-private-auth-clearing'));
+}
+function lockControls(){
+ const ready=!!lockSnapshot?.ready&&!!lockSnapshot.value;
+ password.disabled=$('plans-open').disabled=checking||!ready;
+}
+function offerAccess(){
+ const uid=auth.currentUser?.uid;
+ if(!visible||!uid||lockedStore)return;
+ lockPanel.hidden=false;lockControls();
+ lockedStore=createLockedStore({auth,db,sdk,uid});
+ lockedStore.subscribe(snapshot=>{
+  lockSnapshot=snapshot;
+  if(unlockedSalt&&snapshot.ready&&snapshot.value?.salt!==unlockedSalt){
+   clearPlans();lockPanel.hidden=false;
+  }
+  lockStatus.textContent=snapshot.error||(!snapshot.ready?'LOADING LOCKED NOTES…':!snapshot.value?'SET A PASSWORD IN LOCKED NOTES FIRST.':'');
+  lockControls();
+ });
+}
+function showPlans(uid){
+ const current=epoch;
+ lockPanel.hidden=true;panel.hidden=false;
+ store=createGoalsStore({auth,db,sdk,uid,onChange:(data,ready)=>{
+  if(current!==epoch)return;
+  if(data)rows=data;
+  synced=ready;render();
+ }});
+}
+$('plans-unlock').onsubmit=async event=>{
+ event.preventDefault();
+ const service=lockedStore,envelope=lockSnapshot?.value;
+ if(!service||!lockSnapshot?.ready||!envelope||checking)return;
+ const secret=password.value;
+ password.value='';checking=true;lockControls();lockStatus.textContent='OPENING…';
+ try{
+  await unlockNotes(envelope,secret,service.uid);
+  if(service!==lockedStore)return;
+  if(lockSnapshot.value?.salt!==envelope.salt)throw Error('PASSWORD CHANGED. TRY AGAIN.');
+  unlockedSalt=envelope.salt;
+  lockStatus.textContent='';
+  showPlans(service.uid);
+ }catch(error){if(service===lockedStore)lockStatus.textContent=error.message;}
+ finally{if(service===lockedStore){checking=false;lockControls();if(!lockPanel.hidden)password.focus();}}
+};
+function setVisible(value){
+ visible=value;
+ if(visible)offerAccess();
+ else closeAccess();
+}
+window.addEventListener('message',event=>{
+ if(embedded&&event.source===parent&&event.origin===location.origin&&event.data?.type==='danki-planner-visibility')setVisible(event.data.visible===true);
+});
+window.addEventListener('danki-planner-host-visibility',event=>{if(!embedded)setVisible(event.detail===true);});
 beforeAuthStateChanged(auth,clearAccount);
 window.addEventListener('pagehide',clearAccount);
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
@@ -104,14 +172,7 @@ onAuthStateChanged(auth,user=>{
  clearAccount();
  window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));
  $('auth-gate').hidden=!!user;
- if(!user)return;
- const current=epoch;
- panel.hidden=false;
- store=createGoalsStore({auth,db,sdk,uid:user.uid,onChange:(data,ready)=>{
-  if(current!==epoch)return;
-  if(data)rows=data;
-  synced=ready;render();
- }});
+ if(user)offerAccess();
 });
 $('sign-in').onclick=async()=>{
  $('sign-in').disabled=true;

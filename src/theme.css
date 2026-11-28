@@ -59,13 +59,25 @@ html body #eternal-panel .eternal-days button[aria-pressed="true"]{background:#2
 
 /* Page controls stay attached to their place in the document. */
 html body{position:relative}
-html body :is(.home-page-links,.page-links,#notes-navigation) a.target-link{
+html body :is(.home-page-links,.page-links,#notes-navigation) a.plan-link{
  display:inline-grid;place-items:center;flex:none;
  width:32px;height:32px;min-width:0;min-height:0;padding:0;
  align-self:end;justify-self:end;
+ box-shadow:inset 0 1px #f5cb9766,inset 0 -2px #1c0907,0 3px #2a100d,0 5px 5px #0008;
 }
-.target-symbol{font:18px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-shadow:none}
-h1 > .target-symbol{font-size:22px}
+.plan-icon{position:relative;display:block;width:24px;height:24px;flex:none}
+.plan-icon::before,.plan-icon::after{content:"";position:absolute}
+.plan-icon::before{
+ inset:13% 15% 6% 4%;border-radius:50%;
+ background:linear-gradient(145deg,#fff5,#0005),radial-gradient(circle,#861e16 0 18%,#efd7a7 19% 33%,#8d241b 34% 48%,#efd7a7 49% 62%,#85211a 63%);
+ border:1px solid #ebbd77;box-shadow:inset 1px 1px 2px #ffde9a7a,1px 2px 2px #140805;
+}
+.plan-icon::after{
+ left:41%;top:31%;width:63%;height:32%;transform:rotate(-44deg);transform-origin:left center;
+ background:linear-gradient(#fce4aa 10%,#d09241 52%,#402013 85%);
+ clip-path:polygon(0 50%,27% 12%,27% 39%,71% 39%,84% 0,100% 0,91% 50%,100% 100%,84% 100%,71% 61%,27% 61%,27% 88%);
+}
+h1 > .plan-icon{width:34px;height:34px}
 html body :is(#account-bar,#support-menu,.tracker,#tracker,.storage-warning,#previous-card,#embedded-previous-card){position:absolute}
 html body .task-adjust-toggle{position:relative;top:auto}
 html body .timebox-chart-area{position:relative;inset:auto}

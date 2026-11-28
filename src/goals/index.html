@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>🎯</title>
+  <title>PLANS</title>
   <link rel="stylesheet" href="../weight-tracker/style.css">
 </head>
-<body>
+<body class="planner-page">
   <header>
-    <h1 aria-label="Targets"><span class="target-symbol" aria-hidden="true">🎯</span></h1>
+    <h1 aria-label="Plans"><span class="plan-icon" aria-hidden="true"></span></h1>
     <nav class="page-links" aria-label="Page navigation">
       <a href="/weight-tracker/">W/SL LOGS</a>
       <a href="/temponotes/">TEMPONOTE</a>
@@ -20,10 +20,17 @@
       <button id="sign-in" type="button">SIGN IN</button>
       <output id="auth-status" role="status"></output>
     </div>
-    <section id="goals-panel" aria-label="Targets" hidden>
+    <section id="plans-lock" aria-label="Unlock plans" hidden>
+      <form id="plans-unlock">
+        <input id="plans-password" type="password" aria-label="Locked Notes password" placeholder="PASSWORD" autocomplete="off" maxlength="1024" required disabled>
+        <button id="plans-open" type="submit" disabled>OPEN</button>
+      </form>
+      <output id="plans-lock-status" role="status"></output>
+    </section>
+    <section id="goals-panel" aria-label="Plans" hidden>
       <hr class="log-divider">
       <form id="goals-form">
-        <input id="goals-name" aria-label="New target" placeholder="WRITE A TARGET" maxlength="240" autocomplete="off" required>
+        <input id="goals-name" aria-label="New plan" placeholder="WRITE A PLAN" maxlength="240" autocomplete="off" required>
         <button id="goals-add" type="submit" disabled>ADD</button>
       </form>
       <output id="goals-status" role="status"></output>
