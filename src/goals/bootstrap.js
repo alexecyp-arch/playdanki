@@ -39,12 +39,16 @@ function render(){
   item.dataset.goal=goal.id;
   const details=element('div','monthly-counter-main');
   const heading=element('h3','',goal.name);
-  const duration=element('output','goal-duration',formatDuration(goal.days));
-  const due=dueDate(goal.startedOn,goal.days);
-  if(due){
-   const date=element('time','plan-date',due.label);
-   date.dateTime=due.iso;
-   duration.append(' · ',date);
+  details.append(heading);
+  if(goal.days){
+   const duration=element('output','goal-duration',formatDuration(goal.days));
+   const due=dueDate(goal.startedOn,goal.days);
+   if(due){
+    const date=element('time','plan-date',due.label);
+    date.dateTime=due.iso;
+    duration.append(' · ',date);
+   }
+   details.append(duration);
   }
   const controls=element('div','monthly-counter-controls goal-controls');
   for(const [text,label,delta] of durationButtons){
@@ -56,7 +60,7 @@ function render(){
    button.onclick=()=>save(()=>store.adjust(goal.id,delta),button.dataset.goalButton);
    controls.append(button);
   }
-  details.append(heading,duration,controls);
+  details.append(controls);
 
   const actions=element('div','monthly-counter-actions');
   const remove=element('button','','×');
@@ -69,12 +73,14 @@ function render(){
   };
   actions.append(remove);
 
-  const progress=element('div','monthly-progress');
-  const bar=element('progress');
-  bar.max=longest;bar.value=goal.days;
-  bar.setAttribute('aria-label',goal.name+' duration relative to the longest plan');
-  progress.append(bar);
-  item.append(details,progress,actions);
+  item.append(details,actions);
+  if(goal.days){
+   const progress=element('div','monthly-progress');
+   const bar=element('progress');
+   bar.max=longest;bar.value=goal.days;
+   bar.setAttribute('aria-label',goal.name+' duration relative to the longest plan');
+   progress.append(bar);item.append(progress);
+  }
   fragment.append(item);
  }
  list.replaceChildren(fragment);
