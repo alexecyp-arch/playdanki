@@ -117,18 +117,21 @@ await fs.rm(new URL('dist/credits.txt',root),{force:true});
 console.log(JSON.stringify({words:coreDeckInfo["german-word"].count,sentences:coreDeckInfo.sentence.count,frenchWords:coreDeckInfo["french-word"].count,frenchSentences:coreDeckInfo["french-sentence"].count,kana:kanaEntries.length,kanji:kanjiEntries.length,economics:economicsEntries.length,htmlBytes:Buffer.byteLength(html),compressedBytes:gzipSync(html).length}));
 
 for(const name of ['game-months.js','game-months.css'])await fs.copyFile(new URL('src/'+name,root),new URL('dist/'+name,root));
-await fs.mkdir(new URL('dist/goals/',root),{recursive:true});
+await fs.mkdir(new URL('dist/targets/',root),{recursive:true});
 const goalsHtml=(await fs.readFile(new URL('src/goals/index.html',root),'utf8'))
  .replace('AUTH_CONFIG',JSON.stringify(authConfig))
  .replace('src="bootstrap.js"','src="bootstrap.js?v='+runtimeVersion+'"');
-await fs.writeFile(new URL('dist/goals/index.html',root),addPrivateRoutes(goalsHtml));
+await fs.writeFile(new URL('dist/targets/index.html',root),addPrivateRoutes(goalsHtml));
 const goalsBoot=(await fs.readFile(new URL('src/goals/bootstrap.js',root),'utf8'))
  .replace("./store.mjs'","./store.mjs?v="+runtimeVersion+"'");
-await fs.writeFile(new URL('dist/goals/bootstrap.js',root),goalsBoot);
-await fs.copyFile(new URL('src/goals/store.mjs',root),new URL('dist/goals/store.mjs',root));
-await fs.mkdir(new URL('dist/monthly-logs/',root),{recursive:true});
-await fs.rm(new URL('dist/monthly-logs/bootstrap.js',root),{force:true});
-await fs.writeFile(new URL('dist/monthly-logs/index.html',root),'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GOALS</title><meta http-equiv="refresh" content="0;url=/goals/"><link rel="canonical" href="/goals/"></head><body><a href="/goals/">GOALS</a></body></html>');
+await fs.writeFile(new URL('dist/targets/bootstrap.js',root),goalsBoot);
+await fs.copyFile(new URL('src/goals/store.mjs',root),new URL('dist/targets/store.mjs',root));
+for(const route of ['monthly-logs','goals']){
+ const legacy=new URL('dist/'+route+'/',root);
+ await fs.mkdir(legacy,{recursive:true});
+ for(const file of ['bootstrap.js','store.mjs'])await fs.rm(new URL(file,legacy),{force:true});
+ await fs.writeFile(new URL('index.html',legacy),'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>🎯</title><meta http-equiv="refresh" content="0;url=/targets/"><link rel="canonical" href="/targets/"></head><body><a href="/targets/" aria-label="Targets">🎯</a></body></html>');
+}
 await fs.cp(new URL('src/book-reader/',root),new URL('dist/book-reader/',root),{recursive:true});
 const {buildShared}=await import('./build-shared.mjs');await buildShared(root);
 

@@ -5,7 +5,7 @@ export async function buildPageWarmup(root) {
   const dist = new URL('dist/', root);
   // Fetch only the public HTML for the frequently used routes. Private
   // data and its dependencies are warmed by the signed-in navigation.
-  const routes = ['/', '/temponotes/', '/weight-tracker/', '/goals/'];
+  const routes = ['/', '/temponotes/', '/weight-tracker/', '/targets/'];
   const template = await fs.readFile(new URL('src/page-warmup.js', root), 'utf8');
   const manifest = JSON.stringify(routes);
   const version = createHash('sha256').update(template + manifest).digest('hex').slice(0, 12);

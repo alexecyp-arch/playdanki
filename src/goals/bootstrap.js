@@ -53,7 +53,7 @@ function render(){
   remove.type='button';
   remove.disabled=unavailable();
   remove.setAttribute('aria-label','Remove '+goal.name);
-  remove.title='Remove goal';
+  remove.title='Remove target';
   remove.onclick=()=>{
    if(confirm('Remove "'+goal.name+'"?'))save(()=>store.remove(goal.id),'',()=>name.focus());
   };
@@ -62,7 +62,7 @@ function render(){
   const progress=element('div','monthly-progress');
   const bar=element('progress');
   bar.max=longest;bar.value=goal.days;
-  bar.setAttribute('aria-label',goal.name+' duration relative to the longest goal');
+  bar.setAttribute('aria-label',goal.name+' duration relative to the longest target');
   const ratio=goal.days/longest;
   const label=element('span','',ratio>0&&ratio<.001?'<0.1%':percent.format(ratio));
   progress.append(bar,label);

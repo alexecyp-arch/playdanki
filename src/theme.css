@@ -59,6 +59,13 @@ html body #eternal-panel .eternal-days button[aria-pressed="true"]{background:#2
 
 /* Page controls stay attached to their place in the document. */
 html body{position:relative}
+html body :is(.home-page-links,.page-links,#notes-navigation) a.target-link{
+ display:inline-grid;place-items:center;flex:none;
+ width:32px;height:32px;min-width:0;min-height:0;padding:0;
+ align-self:end;justify-self:end;
+}
+.target-symbol{font:18px/1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;text-shadow:none}
+h1 > .target-symbol{font-size:22px}
 html body :is(#account-bar,#support-menu,.tracker,#tracker,.storage-warning,#previous-card,#embedded-previous-card){position:absolute}
 html body .task-adjust-toggle{position:relative;top:auto}
 html body .timebox-chart-area{position:relative;inset:auto}

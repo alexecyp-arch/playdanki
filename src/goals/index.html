@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GOALS</title>
+  <title>🎯</title>
   <link rel="stylesheet" href="../weight-tracker/style.css">
 </head>
 <body>
   <header>
-    <h1>GOALS</h1>
+    <h1 aria-label="Targets"><span class="target-symbol" aria-hidden="true">🎯</span></h1>
     <nav class="page-links" aria-label="Page navigation">
       <a href="/weight-tracker/">W/SL LOGS</a>
       <a href="/temponotes/">TEMPONOTE</a>
@@ -20,11 +20,11 @@
       <button id="sign-in" type="button">SIGN IN</button>
       <output id="auth-status" role="status"></output>
     </div>
-    <section id="goals-panel" aria-label="Goals" hidden>
+    <section id="goals-panel" aria-label="Targets" hidden>
       <hr class="log-divider">
       <form id="goals-form">
-        <input id="goals-name" aria-label="New goal" placeholder="WRITE A GOAL" maxlength="240" autocomplete="off" required>
-        <button id="goals-add" type="submit" disabled>ADD GOAL</button>
+        <input id="goals-name" aria-label="New target" placeholder="WRITE A TARGET" maxlength="240" autocomplete="off" required>
+        <button id="goals-add" type="submit" disabled>ADD</button>
       </form>
       <output id="goals-status" role="status"></output>
       <div id="goals-list"></div>

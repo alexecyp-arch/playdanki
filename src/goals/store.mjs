@@ -50,13 +50,13 @@ export function createGoalsStore({auth,db,sdk,uid,onChange}){
  return {
   add(label){
    const name=label.trim(),id=crypto.randomUUID();
-   if(!name||name.length>NAME_LIMIT)throw Error('ENTER A GOAL UP TO '+NAME_LIMIT+' CHARACTERS');
+   if(!name||name.length>NAME_LIMIT)throw Error('ENTER A TARGET UP TO '+NAME_LIMIT+' CHARACTERS');
    return update(rows=>[...rows,{id,name,days:0}]);
   },
   adjust(id,delta){
    return update(rows=>{
     const row=rows.find(goal=>goal.id===id);
-    if(!row)throw Error('GOAL NOT FOUND');
+    if(!row)throw Error('TARGET NOT FOUND');
     const days=Math.max(0,row.days+delta);
     if(!Number.isSafeInteger(days))throw Error('DURATION LIMIT REACHED');
     row.days=days;
