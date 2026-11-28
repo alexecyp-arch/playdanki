@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GOALS</title>
+  <link rel="stylesheet" href="../weight-tracker/style.css">
+</head>
+<body>
+  <header>
+    <h1>GOALS</h1>
+    <nav class="page-links" aria-label="Page navigation">
+      <a href="/weight-tracker/">W/SL LOGS</a>
+      <a href="/temponotes/">TEMPONOTE</a>
+      <a href="/">DANKI</a>
+    </nav>
+  </header>
+  <main>
+    <div id="auth-gate" hidden>
+      <button id="sign-in" type="button">SIGN IN</button>
+      <output id="auth-status" role="status"></output>
+    </div>
+    <section id="goals-panel" aria-label="Goals" hidden>
+      <hr class="log-divider">
+      <form id="goals-form">
+        <input id="goals-name" aria-label="New goal" placeholder="WRITE A GOAL" maxlength="240" autocomplete="off" required>
+        <button id="goals-add" type="submit" disabled>ADD GOAL</button>
+      </form>
+      <output id="goals-status" role="status"></output>
+      <div id="goals-list"></div>
+    </section>
+  </main>
+  <script id="auth-config" type="application/json">AUTH_CONFIG</script>
+  <script type="module" src="bootstrap.js"></script>
+</body>
+</html>

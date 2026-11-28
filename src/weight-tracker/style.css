@@ -148,3 +148,13 @@ svg .bmi-latest-label{fill:#ffae61;font-size:13px}
 svg .bmi-extreme-label{fill:#ffae61;font-size:8px}
 svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
 .log-chart :is(.bmi-latest-label,.bmi-extreme-label,.weight-extreme-label){stroke:var(--plot-face);paint-order:stroke;stroke-width:4px;stroke-linejoin:round}
+
+#goals-panel{margin:28px 0 36px}
+#goals-panel > .log-divider{margin-top:0;margin-bottom:24px}
+#goals-form{margin:0 0 24px}
+#goals-name{width:min(360px,58vw)}
+#goals-status{display:block;margin:0 0 14px;text-align:center;font-size:11px}
+#goals-status:empty{display:none}
+.goal-item .goal-duration{display:block;margin:0 0 8px;font-size:16px}
+.goal-item .goal-controls{flex-wrap:wrap}
+.goal-item .goal-controls button{min-width:42px;font-size:11px;white-space:nowrap}

@@ -2,8 +2,8 @@
   'use strict';
   const routes = new Map([
     ['/temponotes/', {id: 'notes', title: 'Temponote'}],
-    ['/weight-tracker/', {id: 'weight', title: 'DAILY LOGS'}],
-    ['/monthly-logs/', {id: 'monthly', title: 'MONTHLY LOGS'}],
+    ['/weight-tracker/', {id: 'weight', title: 'W/SL LOGS'}],
+    ['/goals/', {id: 'goals', title: 'GOALS'}],
   ]);
   const links = '.home-page-links a, #notes-navigation a, header .page-links a';
   const regularClick = event =>
@@ -96,7 +96,7 @@
       if (record) showFrame(record, false);
     }
     active = null;
-    document.body.classList.remove('notes-open', 'weight-open', 'monthly-open', 'private-route-open');
+    document.body.classList.remove('notes-open', 'weight-open', 'goals-open', 'private-route-open');
     if (host?.id === 'notes') window.dispatchEvent(new CustomEvent('temponotes-visibility', {detail: true}));
   }
 
