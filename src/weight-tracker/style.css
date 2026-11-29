@@ -193,5 +193,3 @@ svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
 .goal-item .monthly-progress progress::-webkit-progress-value{background:transparent}
 .goal-item .monthly-progress progress::-moz-progress-bar{background:transparent}
 .goal-item .plan-due progress{border-color:#94413b;background:#1b0908}
-.logs-page-links{display:grid;grid-template-columns:max-content max-content}
-.logs-page-links .plan-link{grid-column:1/-1;grid-row:2}
