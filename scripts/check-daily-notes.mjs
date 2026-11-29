@@ -32,6 +32,12 @@ let data=await get(),occ=occurrences(data.eternalNotes,clock)[0];assert.equal(or
 await call('/api/eternal','PATCH',{id:id(4),occurrenceId:occ.id,days:1});clock=endOfDay(clock)+1000;data=await get();
 let active=occurrences(data.eternalNotes,clock,data.eternalAdjustments);assert.equal(active[0].color,'purple','Recurring carry keeps its selected bar colour');assert.equal(active.length,1,'Carry does not duplicate tomorrow recurring note');assert.equal(active[0].id,occ.id);
 await call('/api/eternal','PATCH',{id:id(4),dismiss:true});data=await get();assert.equal(occurrences(data.eternalNotes,clock,data.eternalAdjustments).length,0,'Carried recurring note can be dismissed');
+const newPalette=['black-charcoal','golden-oak','redwood','weathered-ash'];
+for(const [index,color] of newPalette.entries()){
+ assert.equal((await call('/api/eternal','POST',{...schedule,id:id(5+index),color})).status,200);
+}
+store.dispose();store=await createNotesStore({auth,db:{},sdk,uid:'alice',now:()=>clock});
+assert.deepEqual((await get()).eternalNotes.map(note=>note.color),['purple',...newPalette],'Old and new wood colours survive reload');
 for(const [date,hours]of [[new Date(2026,2,28,12),23],[new Date(2026,9,24,12),25]]){const end=endOfDay(date.getTime());assert.equal((nextDay(end)-end)/3600000,hours,'Calendar day observes clock changes');}
 clock=nextDay(nextDay(endOfDay(clock)));assert.equal((await get()).notes.length,0,'Uncarried notes disappear at midnight');
 await queue;auth.currentUser={uid:'bob'};assert.equal((await store.request('/api/notes')).status,400);assert.equal((await call('/api/note-order','POST',{ids:[]})).status,400,'Order cannot cross accounts');store.dispose();assert.equal(watchers.size,0);

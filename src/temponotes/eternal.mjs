@@ -1,4 +1,7 @@
-export const noteColors=Object.freeze({brown:'#634125',green:'#091a13',blue:'#102240',purple:'#2a1c3b',burgundy:'#381823',amber:'#382b12'});
+export const noteColors=Object.freeze({
+ brown:'#634125',green:'#091a13',blue:'#102240',purple:'#2a1c3b',burgundy:'#381823',amber:'#382b12',
+ 'black-charcoal':'#191a1d','golden-oak':'#8b622f',redwood:'#77382b','weathered-ash':'#59605f'
+});
 export const weekdays=['SUN','MON','TUE','WED','THU','FRI','SAT'];
 export function localDay(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
 export function occurrences(schedules,now,adjustments={}){
