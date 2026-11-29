@@ -1,6 +1,39 @@
-import {orderKey} from './daily-notes.mjs';
+import {endOfDay,MAX_NOTE_ORDER_ITEMS,orderKey} from './daily-notes.mjs';
+const recurring=id=>id.startsWith('eternal:');
+
 // Explicit ordering changes display order only, never expiry or note text.
-export function orderNotes(notes,order=[]){
+export function orderNotes(notes,order=[],now=Date.now()){
  const ranks=new Map((Array.isArray(order)?order:[]).map((id,i)=>[id,i]));
- return [...notes].sort((a,b)=>(ranks.get(orderKey(a.id))??Infinity)-(ranks.get(orderKey(b.id))??Infinity)||a.expiresAt-b.expiresAt||b.createdAt-a.createdAt||b.id.localeCompare(a.id));
+ const midnight=endOfDay(now);
+ const rank=note=>{
+  const key=orderKey(note.id);
+  if(recurring(key)&&note.expiresAt>midnight)return Infinity;
+  return ranks.get(key)??Infinity;
+ };
+ return [...notes].sort((a,b)=>rank(a)-rank(b)||a.expiresAt-b.expiresAt||b.createdAt-a.createdAt||b.id.localeCompare(a.id));
+}
+
+export function mergeNoteOrder(previous,ordered,existingRecurring,oneDayRecurring){
+ const visibleOrder=ordered.filter(id=>!recurring(id)||oneDayRecurring.has(id));
+ const visible=new Set(visibleOrder);
+ let spare=MAX_NOTE_ORDER_ITEMS-visible.size;
+ const retained=previous.filter(id=>{
+  if(!existingRecurring.has(id))return false;
+  if(visible.has(id))return true;
+  if(spare<=0)return false;
+  spare--;
+  return true;
+ });
+ const known=new Set(retained);
+ const newAnchors=visibleOrder.filter(id=>known.has(id));
+ let nextAnchor=0;
+ // Rewrite only the slots of recurring notes that took part in this order.
+ const anchors=retained.map(id=>visible.has(id)?newAnchors[nextAnchor++]:id);
+ const before=new Map();
+ let pending=[];
+ for(const id of visibleOrder){
+  if(known.has(id)){before.set(id,pending);pending=[];}
+  else pending.push(id);
+ }
+ return [...anchors.flatMap(id=>[...(before.get(id)??[]),id]),...pending];
 }

@@ -41,4 +41,34 @@ assert.deepEqual((await get()).eternalNotes.map(note=>note.color),['purple',...n
 for(const [date,hours]of [[new Date(2026,2,28,12),23],[new Date(2026,9,24,12),25]]){const end=endOfDay(date.getTime());assert.equal((nextDay(end)-end)/3600000,hours,'Calendar day observes clock changes');}
 clock=nextDay(nextDay(endOfDay(clock)));assert.equal((await get()).notes.length,0,'Uncarried notes disappear at midnight');
 await queue;auth.currentUser={uid:'bob'};assert.equal((await store.request('/api/notes')).status,400);assert.equal((await call('/api/note-order','POST',{ids:[]})).status,400,'Order cannot cross accounts');store.dispose();assert.equal(watchers.size,0);
+clock=new Date(2026,10,2,12).getTime();
+store=await createNotesStore({auth,db:{},sdk,uid:'bob',now:()=>clock});
+const a=id(20),b=id(21),c=id(22);
+const key=id=>'eternal:'+id;
+for(const [id,body,days] of [[a,'A',[1,3,4,5]],[b,'B',[1,4,5]],[c,'C',[2,3]]]){
+ assert.equal((await call('/api/eternal','POST',{id,body,days})).status,200);
+}
+const saveOrder=async visible=>assert.equal((await call('/api/note-order','POST',{ids:visible.map(key)})).status,200);
+const visibleOrder=async()=>{
+ const data=await get();
+ return orderNotes(occurrences(data.eternalNotes,clock,data.eternalAdjustments),data.noteOrder,clock).map(note=>note.eternalId);
+};
+await saveOrder([b,a]);assert.deepEqual(await visibleOrder(),[b,a]);
+clock=new Date(2026,10,3,12).getTime();
+await saveOrder([c]);assert.deepEqual(await visibleOrder(),[c]);
+clock=new Date(2026,10,4,12).getTime();
+await saveOrder([c,a]);assert.deepEqual(await visibleOrder(),[c,a]);
+clock=new Date(2026,10,5,12).getTime();
+store.dispose();store=await createNotesStore({auth,db:{},sdk,uid:'bob',now:()=>clock});
+assert.deepEqual(await visibleOrder(),[b,a],'Ordering different days keeps the saved order when notes meet again');
+const extensionDay='2026-11-05';
+assert.equal((await call('/api/eternal','PATCH',{id:b,occurrenceId:key(b)+':'+extensionDay,days:1})).status,200);
+assert.deepEqual(await visibleOrder(),[a,b],'A note with more than one day left sorts by expiry');
+await saveOrder([a,b]);
+clock=new Date(2026,10,6,12).getTime();
+assert.deepEqual(await visibleOrder(),[b,a],'An extension does not erase the one-day order');
+await saveOrder([a,b]);
+clock=new Date(2026,10,9,12).getTime();
+assert.deepEqual(await visibleOrder(),[a,b],'Reordering notes with one day left updates their order on future days');
+store.dispose();
 console.log('Daily notes passed: midnight, last-minute creation, concurrent +1DAY, legacy preservation, ordering and reload, recurring carry/dismissal, 23/25-hour days and account isolation.');

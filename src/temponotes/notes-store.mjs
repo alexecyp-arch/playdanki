@@ -1,5 +1,6 @@
-import {endOfDay,dayDeadline,nextDay,validOrder} from './daily-notes.mjs';
+import {endOfDay,dayDeadline,nextDay,orderKey,validOrder} from './daily-notes.mjs';
 import {validSchedule,localDay,occurrences,noteColors} from './eternal.mjs';
+import {mergeNoteOrder} from './note-order.mjs';
 // Private, account-scoped adapter for the original Temponote interface.
 export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
   const {doc,collection,setDoc,getDoc,serverTimestamp,onSnapshot,runTransaction,deleteDoc}=sdk;
@@ -54,7 +55,15 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
       const route=new URL(url,'https://playdanki.com');
       if(route.pathname==='/api/note-order'){
         const {ids}=JSON.parse(options.body||'{}');if(method!=='POST'||!validOrder(ids))throw Error('Invalid note order.');
-        await runTransaction(db,async tx=>{check();const state=await tx.get(orderRef);check();tx.set(orderRef,{value:JSON.stringify({ids}),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});});check();noteOrder=[...ids];return Response.json({ok:true});
+        const midnight=endOfDay(t),existingRecurring=new Set([...eternal.keys()].map(id=>'eternal:'+id));
+        const oneDayRecurring=new Set(occurrences([...eternal.values()],t,adjustments).filter(note=>note.expiresAt<=midnight).map(note=>orderKey(note.id)));
+        const saved=await runTransaction(db,async tx=>{
+          check();const state=await tx.get(orderRef);check();
+          const next=mergeNoteOrder(readOrder(state),ids,existingRecurring,oneDayRecurring);
+          tx.set(orderRef,{value:JSON.stringify({ids:next}),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});
+          return next;
+        });
+        check();noteOrder=saved;return Response.json({ok:true,ids:saved});
       }
       if(route.pathname!=='/api/notes'&&route.pathname!=='/api/eternal')throw Error('Invalid request.');
       if(route.pathname==='/api/eternal'){
