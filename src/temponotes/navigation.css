@@ -5,7 +5,7 @@
 /* Square corners on every Temponote box and control. */
 .app *,.eternal-area *,.danki-return,.auth-gate *{border-radius:0!important}
 
-.note .note-body{cursor:pointer}.note .note-body:focus-visible{outline:2px solid #b0baff;outline-offset:3px}.note.selected{background:#292e56;border-color:#b0baff;box-shadow:inset 4px 0 #b0baff}.note.selected .delete{background:#292e56}
+.note .note-body{cursor:pointer}.note .note-body:focus-visible{outline:2px solid #b0baff;outline-offset:3px}
 
 .eternal-area{position:fixed;right:20px;bottom:max(14px,env(safe-area-inset-bottom));z-index:25}#eternal-toggle{height:30px;padding:0 10px;border:1px solid #53606c;border-radius:5px;background:#1b2026f7;color:#edf0f2;font-size:10px;font-weight:600;letter-spacing:.5px}#eternal-panel{position:absolute;right:0;bottom:40px;width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 115px);overflow:auto;background:#1b2026fa;border:1px solid #53606c;border-radius:8px;box-shadow:0 8px 28px #0006;padding:12px;color:#edf0f2}#eternal-panel header{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:1px;margin-bottom:10px}.eternal-close{font-size:22px;line-height:1;padding:0 3px}#eternal-panel form{border:1px solid #46515d;border-radius:6px;padding:10px}#eternal-panel textarea{font-size:14px;height:clamp(76px,calc(var(--eternal-vheight,100dvh) - 185px),184px);min-height:0;max-height:none}.eternal-days{display:flex;gap:4px;margin-top:8px}.eternal-days button{flex:1;min-width:0;height:27px;border:1px solid #53606c;border-radius:4px;background:#252d35;font-size:9px;color:#edf0f2}.eternal-days button[aria-pressed=true]{background:#edf0f2;color:#17212a;border-color:#edf0f2}.eternal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}.eternal-actions button,.eternal-row button{border:1px solid #53606c;border-radius:4px;background:#252d35;color:#edf0f2;padding:4px 9px;font-size:11px}.eternal-row{position:relative;border-bottom:1px solid #46515d;padding:0 0 10px;margin-bottom:10px}.eternal-row p{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.eternal-row small{display:block;font-size:9px;color:#acb6c0;margin-top:5px}.eternal-row>div{display:flex;justify-content:flex-end;gap:6px;margin-top:5px}.note.eternal .delete{margin-left:auto}@media(max-width:820px){.eternal-area{right:16px}.composer{padding-bottom:max(58px,calc(45px + env(safe-area-inset-bottom)))}}
 
@@ -25,20 +25,16 @@
 .note .note-time-buttons{flex-direction:row;gap:5px;margin-left:auto}
 .note .note-time-buttons[hidden]{display:none}
 .note .note-time-buttons button{width:auto;min-width:39px;height:23px;padding:0 7px;line-height:21px;background:#303136;border:1px solid #696a73;color:#f4f4f5;font-size:10px}
-.note .delete,.note.selected .delete{display:flex;align-items:center;justify-content:center;width:25px;height:23px;padding:2px;background:#303136;border:1px solid #696a73;color:#d5d5dc;flex-shrink:0}
+.note .delete{display:flex;align-items:center;justify-content:center;width:25px;height:23px;padding:2px;background:#303136;border:1px solid #696a73;color:#d5d5dc;flex-shrink:0}
 .note .note-time-buttons button:hover,.note .delete:hover{background:#42434b;color:#fff}
-.note.selected{background:#2d2e33;border-color:#b58aff;box-shadow:inset 0 0 0 1px #b58aff}
-.note.selected .note-footer{background:#27282d}
-.note.selected .expiry{color:#b58aff}
 .note.eternal .delete{margin-left:auto}
 
-.note.selected .number{color:#d8c4f5}
 @media(max-width:480px){.note-heading{padding:11px 12px;gap:9px;min-height:44px}.note .number{font-size:18px;min-width:21px}.note-footer{padding:4px 8px 4px 12px;gap:5px}.note .note-time-buttons{gap:4px}.note .note-time-buttons button{min-width:34px;padding:0 5px;font-size:9px}.note .expiry{font-size:11px}.note .note-body p{font-size:14px}}
 
 .composer form,#eternal-panel,.auth-gate p{background:#242529;border-color:#606169}.time-buttons button,.send,.reset,.eternal-days button,.eternal-actions button,.eternal-row button,#eternal-toggle,.danki-return,.auth-gate button,.eternal-close{background:#303136;border-color:#696a73}.time-buttons button:hover,.send:hover,.eternal-actions button:hover,.eternal-row button:hover{background:#42434b}.eternal-days button[aria-pressed=true]{background:#494052;border-color:#b58aff;color:#fff}
 
-/* Keep pin selection stable without moving the text or clipping its border. */
-.notes-area{overflow-anchor:none;scroll-behavior:auto}.note{position:relative}.note-pin{display:flex;flex:0 0 15px;visibility:hidden}.note.selected .note-pin{visibility:visible}.note.selected{box-shadow:none;border-color:#b58aff}.note.selected::after{content:"";position:absolute;inset:0;border:1px solid #b58aff;pointer-events:none;z-index:2}.note-heading{cursor:pointer}.note .expiry{text-transform:uppercase}
+/* Keep selection stable without shifting the note text. */
+.notes-area{overflow-anchor:none;scroll-behavior:auto}.note{position:relative}.note-pin{display:flex;flex:0 0 15px;visibility:hidden}.note.selected .note-pin{visibility:visible}.note-heading{cursor:pointer}.note .expiry{text-transform:uppercase}
 
 .note.eternal .delete{margin-left:0}
 
@@ -185,7 +181,6 @@
 
 /* Stronger note outlines, with duration beside the +6H control. */
 .note,.composer-wrap>form{border-width:2px;border-color:#b4b5bd}
-.note.selected{border-color:#b58aff}
 .composer-top{display:flex;align-items:flex-end;min-height:64px}
 .composer-top .time-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:calc(100% - 250px)}
 .time-buttons .timer-row{height:auto;min-height:30px;margin:0;gap:6px}
@@ -241,9 +236,8 @@
 
 @media(max-width:600px){.notes-only .header{height:88px;align-items:flex-start;padding-top:18px}}
 
-/* Let the footer divider meet both card edges; draw pins without adding an inset. */
-.note,.note.selected{border-width:0}
-.note.selected::after{border-width:2px}
+/* Let the footer divider meet both card edges. */
+.note{border-width:0}
 
 /* One-minute controls sit clear of the central timer and play/pause mark. */
 .timebox-side .timebox-card .timebox-minute{position:absolute;bottom:3px;width:18px;height:18px;padding:0;border:0;background:var(--box-color);color:var(--box-text);font:700 15px/18px Arial,Helvetica,sans-serif;text-align:center;z-index:2;touch-action:manipulation}
@@ -476,4 +470,19 @@ html[data-danki-theme="charcoal"] .note .expiry.expires-today{text-shadow:0 1px 
 .eternal-days button{padding-inline:2px}
 .eternal-days .eternal-daily{flex:1.35}
 html[data-danki-theme="charcoal"] .note-footer[data-wood-color="black-charcoal"] > .expiry{color:#f2ece2;text-shadow:0 1px #000,0 -1px #fff2}
+
+html body .note.note.selected{
+ background-color:#503323;
+ background-image:linear-gradient(160deg,#e1a45428 0%,#27100610 45%,#160a06a0 100%),var(--note-wood,none);
+ background-blend-mode:normal,soft-light;
+ background-size:100% 100%,420px 100%;
+ background-position:center;
+ background-repeat:no-repeat,repeat-x;
+ box-shadow:0 4px #24130c,0 7px 12px #0009;
+}
+.note.selected::after{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ box-shadow:inset 0 2px #efd096,inset 2px 0 #c18e4f,inset -2px 0 #6f4227,inset 0 -3px #422414;
+}
+.note .note-body[role="button"]:focus-visible{outline-color:#f1cc90}
 
