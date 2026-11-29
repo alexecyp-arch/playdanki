@@ -11,6 +11,10 @@ export function dueDate(startedOn,days){
  const date=new Date(Date.parse(startedOn+'T00:00:00Z')+days*dayMs);
  return Number.isFinite(date.getTime())?{iso:date.toISOString().split('T')[0],label:dueDateFormat.format(date)}:null;
 }
+export function remainingDays(dueOn,now=Date.now()){
+ const days=(Date.parse(dueOn)-Date.parse(localDay(now)))/dayMs;
+ return Number.isFinite(days)?Math.max(0,days):0;
+}
 export function formatDuration(days){
  const years=Math.floor(days/YEAR_DAYS);
  const months=Math.floor(days%YEAR_DAYS/MONTH_DAYS);

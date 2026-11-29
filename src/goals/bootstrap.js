@@ -1,4 +1,4 @@
-import {createGoalsStore,dueDate,formatDuration,MONTH_DAYS,YEAR_DAYS} from './store.mjs';
+import {createGoalsStore,dueDate,formatDuration,remainingDays,MONTH_DAYS,YEAR_DAYS} from './store.mjs';
 import {createLockedStore} from '../temponotes/locked-store.mjs';
 import {unlockNotes,validPassword} from '../temponotes/locked-crypto.mjs';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
@@ -18,6 +18,7 @@ const durationButtons=[
 ];
 let store,rows=[],synced=false,busy=false,epoch=0;
 let orderSnapshot=null,orderTimer;
+let dayRefreshTimer;
 const pressedPointers=new Set(),pressedKeys=new Set();
 const unavailable=()=>busy||!synced||!navigator.onLine;
 const lockPanel=$('plans-lock'),password=$('plans-password'),lockStatus=$('plans-lock-status');
@@ -36,6 +37,7 @@ function element(tag,className,text){
 function render(){
  const orderDays=goal=>orderSnapshot?.get(goal.id)??goal.days;
  const sorted=[...rows].sort((a,b)=>orderDays(a)-orderDays(b));
+ const now=Date.now();
  const focus=document.activeElement?.dataset?.goalButton;
  $('goals-add').disabled=unavailable();
  const fragment=document.createDocumentFragment();
@@ -44,10 +46,10 @@ function render(){
   item.dataset.goal=goal.id;
   const details=element('div','monthly-counter-main');
   const heading=element('h3','',goal.name);
+  const due=goal.days?dueDate(goal.startedOn,goal.days):null;
   details.append(heading);
   if(goal.days){
    const duration=element('output','goal-duration',formatDuration(goal.days));
-   const due=dueDate(goal.startedOn,goal.days);
    if(due){
     const date=element('time','plan-date',due.label);
     date.dateTime=due.iso;
@@ -85,9 +87,15 @@ function render(){
   if(goal.days){
    const progress=element('div','monthly-progress');
    const bar=element('progress');
-   bar.max=YEAR_DAYS;bar.value=Math.min(goal.days,YEAR_DAYS);
-   bar.setAttribute('aria-label',goal.name+' duration on a 12-month scale');
-   progress.append(bar);item.append(progress);
+   const daysLeft=due?remainingDays(due.iso,now):goal.days;
+   bar.max=YEAR_DAYS;bar.value=Math.min(daysLeft,YEAR_DAYS);
+   bar.setAttribute('aria-label',goal.name+' time left on a 12-month scale');
+   bar.setAttribute('aria-valuetext',daysLeft?formatDuration(daysLeft)+' left':'Due date reached');
+   const fill=element('span','plan-time-fill');
+   fill.setAttribute('aria-hidden','true');
+   fill.style.setProperty('--plan-empty',100-bar.position*100+'%');
+   progress.classList.toggle('plan-due',daysLeft===0);
+   progress.append(bar,fill);item.append(progress);
   }
   fragment.append(item);
  }
@@ -141,6 +149,7 @@ $('goals-form').onsubmit=event=>{
 function clearPlans(){
  epoch++;store?.dispose();store=null;rows=[];synced=busy=false;
  clearTimeout(orderTimer);orderSnapshot=null;pressedPointers.clear();pressedKeys.clear();
+ clearTimeout(dayRefreshTimer);
  name.value='';status.textContent='';panel.hidden=true;unlockedSalt=null;render();
 }
 function closeAccess(){
@@ -180,7 +189,18 @@ function showPlans(uid){
   if(data)rows=data;
   synced=ready;render();
  }});
+ scheduleDayRefresh();
 }
+function scheduleDayRefresh(){
+ clearTimeout(dayRefreshTimer);
+ if(panel.hidden)return;
+ const now=new Date();
+ const nextDay=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+ dayRefreshTimer=setTimeout(()=>{render();scheduleDayRefresh();},nextDay-now+30);
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!panel.hidden){render();scheduleDayRefresh();}
+});
 function resetAutoUnlock(){
  autoGeneration++;autoPrefix='';autoQueue.length=0;
 }
