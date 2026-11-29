@@ -473,5 +473,7 @@ html[data-danki-theme="charcoal"] .note .expiry.expires-today{color:#fff}
 html[data-danki-theme="charcoal"] .note .expiry{font-size:15px;line-height:20px;letter-spacing:.04em;text-shadow:var(--danki-engraved-text)}
 html[data-danki-theme="charcoal"] .note .expiry.expires-today{text-shadow:0 1px #000,0 -1px #000a}
 .eternal-colors{flex-wrap:wrap}
+.eternal-days button{padding-inline:2px}
+.eternal-days .eternal-daily{flex:1.35}
 html[data-danki-theme="charcoal"] .note-footer[data-wood-color="black-charcoal"] > .expiry{color:#f2ece2;text-shadow:0 1px #000,0 -1px #fff2}
 

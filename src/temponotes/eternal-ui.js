@@ -1,5 +1,6 @@
 import {confirmDelete} from './confirm-delete.js';
 import {weekdays,validSchedule,noteColors} from './eternal.mjs';
+const dayOrder=[1,2,3,4,5,6,0];
 export function mountEternal(root,request,{getSchedules,onChange}){
  const confirmController=new AbortController();
  const wrapper=document.createElement('aside');wrapper.className='eternal-area';
@@ -8,10 +9,11 @@ export function mountEternal(root,request,{getSchedules,onChange}){
  const viewport=window.visualViewport,fitViewport=()=>{if(!viewport)return;panel.style.setProperty('--eternal-vheight',viewport.height+'px');panel.style.setProperty('--eternal-vtop',viewport.offsetTop+'px');};
  viewport?.addEventListener('resize',fitViewport);viewport?.addEventListener('scroll',fitViewport);
  let selected=new Set(),color='brown',editing=null,draft=null,busy=false,disposed=false;
- for(const day of [1,2,3,4,5,6,0]){const button=document.createElement('button');button.type='button';button.textContent=weekdays[day];button.dataset.day=day;button.setAttribute('aria-pressed','false');days.append(button);}
+ const daily=document.createElement('button');daily.type='button';daily.className='eternal-daily';daily.textContent='Daily';days.append(daily);
+ for(const day of dayOrder){const button=document.createElement('button');button.type='button';button.textContent=weekdays[day];button.dataset.day=day;days.append(button);}
  for(const [name,value]of Object.entries(noteColors)){const label=name.replaceAll('-',' ').toUpperCase();const b=document.createElement('button');b.type='button';b.dataset.color=name;b.title=label;b.setAttribute('aria-label',label);b.style.setProperty('--note-choice',value);$('.eternal-colors').append(b);}
  $('.eternal-colors').addEventListener('click',event=>{const b=event.target.closest('[data-color]');if(!b||busy)return;color=b.dataset.color;draft=null;controls();});
- const controls=()=>{for(const b of panel.querySelectorAll('button'))if(!b.classList.contains('eternal-close'))b.disabled=busy;for(const b of $('.eternal-colors').children)b.setAttribute('aria-pressed',String(b.dataset.color===color));input.disabled=busy;$('.eternal-save').disabled=busy||!validSchedule(input.value,[...selected]);for(const b of days.children)b.setAttribute('aria-pressed',String(selected.has(Number(b.dataset.day))));};
+ const controls=()=>{for(const b of panel.querySelectorAll('button'))if(!b.classList.contains('eternal-close'))b.disabled=busy;for(const b of $('.eternal-colors').children)b.setAttribute('aria-pressed',String(b.dataset.color===color));input.disabled=busy;$('.eternal-save').disabled=busy||!validSchedule(input.value,[...selected]);for(const b of days.children)b.setAttribute('aria-pressed',String(b===daily?selected.size===dayOrder.length:selected.has(Number(b.dataset.day))));};
  function reset(){input.value='';color='brown';selected.clear();editing=draft=null;$('.eternal-cancel').hidden=true;$('.eternal-save').textContent='Save';controls();}
  function showError(message=''){if(disposed)return;error.textContent=message;error.hidden=!message;}
  function close(){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}
@@ -19,13 +21,24 @@ export function mountEternal(root,request,{getSchedules,onChange}){
   if(disposed||panel.hidden)return;list.replaceChildren();
   for(const note of getSchedules().slice().sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))){
    const row=document.createElement('article');row.className='eternal-row';row.style.borderLeft='4px solid '+(noteColors[note.color]||noteColors.brown);row.dataset.id=note.id;
-   const body=document.createElement('p'),dayText=document.createElement('small'),actions=document.createElement('div');body.textContent=note.body;dayText.textContent=[1,2,3,4,5,6,0].filter(d=>note.days.includes(d)).map(d=>weekdays[d]).join(' · ');
+   const body=document.createElement('p'),dayText=document.createElement('small'),actions=document.createElement('div');body.textContent=note.body;dayText.textContent=dayOrder.filter(d=>note.days.includes(d)).map(d=>weekdays[d]).join(' · ');
    const edit=document.createElement('button'),remove=document.createElement('button');edit.type=remove.type='button';edit.textContent='Edit';edit.dataset.action='edit';remove.textContent='×';remove.dataset.action='delete';remove.setAttribute('aria-label','Delete permanent note: '+note.body);actions.append(edit,remove);row.append(body,dayText,actions);list.append(row);
   }controls();
  }
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){fitViewport();render();if(!window.matchMedia('(max-width:760px)').matches)input.focus();}});
  $('.eternal-close').addEventListener('click',()=>{close();toggle.focus();});$('.eternal-cancel').addEventListener('click',()=>{reset();showError();});
- input.addEventListener('input',()=>{draft=null;controls();});days.addEventListener('click',event=>{const b=event.target.closest('[data-day]');if(!b||busy)return;const d=Number(b.dataset.day);selected.has(d)?selected.delete(d):selected.add(d);draft=null;controls();});
+ input.addEventListener('input',()=>{draft=null;controls();});
+ days.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button||busy)return;
+  if(button===daily)selected=new Set(dayOrder);
+  else{
+   const day=Number(button.dataset.day);
+   if(selected.has(day))selected.delete(day);
+   else selected.add(day);
+  }
+  draft=null;controls();
+ });
  $('form').addEventListener('submit',async event=>{event.preventDefault();if(busy||!validSchedule(input.value,[...selected]))return;busy=true;controls();showError();try{draft??=crypto.randomUUID();const r=await request('/api/eternal',{method:editing?'PATCH':'POST',body:JSON.stringify({id:editing||draft,body:input.value,days:[...selected],color})}),data=await r.json();if(!r.ok)throw Error(data.error||'Could not save. Try again.');if(disposed)return;reset();await onChange();}catch(e){showError(e.message);}finally{busy=false;if(!disposed)controls();}});
  list.addEventListener('click',async event=>{const b=event.target.closest('[data-action]'),row=b?.closest('[data-id]');if(!row||busy)return;const note=getSchedules().find(n=>n.id===row.dataset.id);if(!note)return;if(b.dataset.action==='edit'){editing=note.id;draft=null;input.value=note.body;color=note.color||'brown';selected=new Set(note.days);$('.eternal-cancel').hidden=false;$('.eternal-save').textContent='Save changes';showError();controls();input.focus();return;}
   if(!await confirmDelete('DELETE THIS ETERNAL NOTE?',confirmController.signal)||disposed)return;
