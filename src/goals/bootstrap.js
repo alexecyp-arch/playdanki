@@ -1,6 +1,6 @@
 import {createGoalsStore,dueDate,formatDuration,MONTH_DAYS,YEAR_DAYS} from './store.mjs';
 import {createLockedStore} from '../temponotes/locked-store.mjs';
-import {unlockNotes} from '../temponotes/locked-crypto.mjs';
+import {unlockNotes,validPassword} from '../temponotes/locked-crypto.mjs';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
@@ -23,6 +23,8 @@ const unavailable=()=>busy||!synced||!navigator.onLine;
 const lockPanel=$('plans-lock'),password=$('plans-password'),lockStatus=$('plans-lock-status');
 const embedded=parent!==window&&window.frameElement?.classList.contains('private-route-frame');
 let visible=!embedded,lockedStore=null,lockSnapshot=null,checking=false,unlockedSalt=null;
+let autoGeneration=0,autoPrefix='',autoRunning=0;
+const autoQueue=[];
 
 function element(tag,className,text){
  const item=document.createElement(tag);
@@ -146,6 +148,7 @@ function clearPlans(){
 }
 function closeAccess(){
  lockedStore?.dispose();lockedStore=null;lockSnapshot=null;checking=false;
+ resetAutoUnlock();
  password.value='';lockStatus.textContent='';lockPanel.hidden=true;clearPlans();
 }
 function clearAccount(){
@@ -163,6 +166,7 @@ function offerAccess(){
  lockPanel.hidden=false;lockControls();
  lockedStore=createLockedStore({auth,db,sdk,uid});
  lockedStore.subscribe(snapshot=>{
+  if(snapshot.value?.salt!==lockSnapshot?.value?.salt)resetAutoUnlock();
   lockSnapshot=snapshot;
   if(unlockedSalt&&snapshot.ready&&snapshot.value?.salt!==unlockedSalt){
    clearPlans();lockPanel.hidden=false;
@@ -180,19 +184,49 @@ function showPlans(uid){
   synced=ready;render();
  }});
 }
+function resetAutoUnlock(){
+ autoGeneration++;autoPrefix='';autoQueue.length=0;
+}
+function finishUnlock(service,envelope){
+ resetAutoUnlock();
+ password.value='';unlockedSalt=envelope.salt;lockStatus.textContent='';
+ showPlans(service.uid);
+}
+function runAutoUnlock(){
+ while(autoRunning<2&&autoQueue.length){
+  const {service,envelope,secret,generation}=autoQueue.shift();
+  autoRunning++;
+  unlockNotes(envelope,secret,service.uid).then(()=>{
+   if(generation!==autoGeneration||service!==lockedStore||lockPanel.hidden||checking||
+      !lockSnapshot?.ready||lockSnapshot.value?.salt!==envelope.salt||!password.value.startsWith(secret))return;
+   finishUnlock(service,envelope);
+  }).catch(()=>{
+   // An incomplete password stays silent while the user is still typing.
+  }).finally(()=>{autoRunning--;runAutoUnlock();});
+ }
+}
+password.addEventListener('input',event=>{
+ if(event.isComposing||checking||lockPanel.hidden||!lockSnapshot?.ready||!lockSnapshot.value||!lockedStore)return;
+ const secret=password.value;
+ if(!secret.startsWith(autoPrefix))resetAutoUnlock();
+ if(secret===autoPrefix||!validPassword(secret))return;
+ autoPrefix=secret;
+ lockStatus.textContent='';
+ autoQueue.push({service:lockedStore,envelope:lockSnapshot.value,secret,generation:autoGeneration});
+ runAutoUnlock();
+});
 $('plans-unlock').onsubmit=async event=>{
  event.preventDefault();
  const service=lockedStore,envelope=lockSnapshot?.value;
  if(!service||!lockSnapshot?.ready||!envelope||checking)return;
  const secret=password.value;
+ resetAutoUnlock();
  password.value='';checking=true;lockControls();lockStatus.textContent='OPENING…';
  try{
   await unlockNotes(envelope,secret,service.uid);
   if(service!==lockedStore)return;
   if(lockSnapshot.value?.salt!==envelope.salt)throw Error('PASSWORD CHANGED. TRY AGAIN.');
-  unlockedSalt=envelope.salt;
-  lockStatus.textContent='';
-  showPlans(service.uid);
+  finishUnlock(service,envelope);
  }catch(error){if(service===lockedStore)lockStatus.textContent=error.message;}
  finally{if(service===lockedStore){checking=false;lockControls();if(!lockPanel.hidden)password.focus();}}
 };
