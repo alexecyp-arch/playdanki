@@ -10,13 +10,15 @@ const app=initializeApp(JSON.parse($('auth-config').textContent).firebase);
 const auth=getAuth(app),db=sdk.getFirestore(app);
 const panel=$('goals-panel'),list=$('goals-list'),name=$('goals-name'),status=$('goals-status');
 const durationButtons=[
- ['+1 Y','Add 1 year',YEAR_DAYS],
- ['+1 M','Add 1 month',MONTH_DAYS],
  ['+1 D','Add 1 day',1],
- ['-1 M','Subtract 1 month',-MONTH_DAYS],
+ ['+1 M','Add 1 month',MONTH_DAYS],
+ ['+1 Y','Add 1 year',YEAR_DAYS],
  ['-1 D','Subtract 1 day',-1],
+ ['-1 M','Subtract 1 month',-MONTH_DAYS],
 ];
 let store,rows=[],synced=false,busy=false,epoch=0;
+let orderSnapshot=null,orderTimer;
+const pressedPointers=new Set(),pressedKeys=new Set();
 const unavailable=()=>busy||!synced||!navigator.onLine;
 const lockPanel=$('plans-lock'),password=$('plans-password'),lockStatus=$('plans-lock-status');
 const embedded=parent!==window&&window.frameElement?.classList.contains('private-route-frame');
@@ -30,8 +32,9 @@ function element(tag,className,text){
 }
 
 function render(){
- const sorted=[...rows].sort((a,b)=>a.days-b.days);
- const longest=sorted.at(-1)?.days||1;
+ const orderDays=goal=>orderSnapshot?.get(goal.id)??goal.days;
+ const sorted=[...rows].sort((a,b)=>orderDays(a)-orderDays(b));
+ const longest=rows.reduce((max,goal)=>Math.max(max,goal.days),1);
  const focus=document.activeElement?.dataset?.goalButton;
  $('goals-add').disabled=unavailable();
  const fragment=document.createDocumentFragment();
@@ -59,7 +62,12 @@ function render(){
    button.dataset.goalButton=goal.id+':'+delta;
    button.setAttribute('aria-label',label+' for '+goal.name);
    button.disabled=unavailable()||(delta<0&&goal.days===0);
-   button.onclick=()=>save(()=>store.adjust(goal.id,delta),button.dataset.goalButton);
+   button.onclick=()=>{
+    if(unavailable())return;
+    orderSnapshot??=new Map(rows.map(row=>[row.id,row.days]));
+    resumeOrderTimer();
+    save(()=>store.adjust(goal.id,delta),button.dataset.goalButton);
+   };
    (delta<0?actions:controls).append(button);
   }
   details.append(controls);
@@ -92,6 +100,31 @@ function focusButton(key){
  list.querySelector(`[data-goal-button="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
 }
 
+function resumeOrderTimer(){
+ clearTimeout(orderTimer);
+ if(!orderSnapshot||pressedPointers.size||pressedKeys.size)return;
+ orderTimer=setTimeout(()=>{
+  orderSnapshot=null;
+  render();
+ },10000);
+}
+list.addEventListener('pointerdown',event=>{
+ if(!event.target.closest('[data-goal-button]:enabled'))return;
+ pressedPointers.add(event.pointerId);clearTimeout(orderTimer);
+});
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,event=>{
+ if(pressedPointers.delete(event.pointerId))resumeOrderTimer();
+});
+list.addEventListener('keydown',event=>{
+ if(![' ','Enter'].includes(event.key)||!event.target.closest('[data-goal-button]:enabled'))return;
+ pressedKeys.add(event.key);clearTimeout(orderTimer);
+});
+window.addEventListener('keyup',event=>{if(pressedKeys.delete(event.key))resumeOrderTimer();});
+window.addEventListener('blur',()=>{
+ if(!pressedPointers.size&&!pressedKeys.size)return;
+ pressedPointers.clear();pressedKeys.clear();resumeOrderTimer();
+});
+
 async function save(action,focus='',done=()=>{}){
  if(unavailable()||!store)return;
  const current=epoch;
@@ -108,6 +141,7 @@ $('goals-form').onsubmit=event=>{
 
 function clearPlans(){
  epoch++;store?.dispose();store=null;rows=[];synced=busy=false;
+ clearTimeout(orderTimer);orderSnapshot=null;pressedPointers.clear();pressedKeys.clear();
  name.value='';status.textContent='';panel.hidden=true;unlockedSalt=null;render();
 }
 function closeAccess(){

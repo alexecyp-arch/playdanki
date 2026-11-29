@@ -14,7 +14,7 @@ export function dueDate(startedOn,days){
 export function formatDuration(days){
  const years=Math.floor(days/YEAR_DAYS);
  const months=Math.floor(days%YEAR_DAYS/MONTH_DAYS);
- return [[years,'YEAR'],[months,'MONTH'],[days%MONTH_DAYS,'DAY']]
+ return [[days%MONTH_DAYS,'DAY'],[months,'MONTH'],[years,'YEAR']]
   .filter(([amount])=>amount>0)
   .map(([amount,unit])=>amount+' '+unit+(amount===1?'':'S'))
   .join(' ')||'0 DAYS';
