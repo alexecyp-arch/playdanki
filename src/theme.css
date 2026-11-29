@@ -59,13 +59,38 @@ html body #eternal-panel .eternal-days button[aria-pressed="true"]{background:#2
 
 /* Page controls stay attached to their place in the document. */
 html body{position:relative}
-html body :is(.home-page-links,.page-links,#notes-navigation) a.plan-link{
+:root{
+ --utility-menu-inset:24px;--utility-menu-gap:10px;
+ --utility-button-width:114px;--utility-button-height:38px;
+ --utility-icon-size:32px;--utility-symbol-size:24px;--utility-menu-font:13px;
+}
+@media(max-width:600px){
+ :root{
+  --utility-menu-inset:19px;--utility-menu-gap:6px;
+  --utility-button-width:74px;--utility-button-height:25px;
+  --utility-icon-size:21px;--utility-symbol-size:16px;--utility-menu-font:8.5px;
+ }
+}
+html body .utility-menu{
+ position:absolute;top:var(--utility-menu-inset);right:var(--utility-menu-inset);z-index:20;
+ display:grid;grid-template-columns:var(--utility-button-width);justify-items:center;gap:var(--utility-menu-gap);
+ --plan-link-size:var(--utility-icon-size);
+}
+html body .utility-menu[hidden]{display:none}
+html body .utility-menu > a{
+ position:static;display:grid;place-items:center;box-sizing:border-box;
+ width:var(--utility-button-width);height:var(--utility-button-height);min-height:0;
+ margin:0;padding:0;border-width:2px;transform:none;
+ font:700 var(--utility-menu-font)/1.2 Arial,sans-serif;letter-spacing:0;text-align:center;white-space:nowrap;
+}
+html body :is(.utility-menu,.page-links) a.plan-link{
  display:inline-grid;place-items:center;flex:none;
- width:32px;height:32px;min-width:0;min-height:0;padding:0;
+ width:var(--plan-link-size,32px);height:var(--plan-link-size,32px);min-width:0;min-height:0;padding:0;
  align-self:center;justify-self:center;
  box-shadow:inset 0 1px #f5cb9766,inset 0 -2px #1c0907,0 3px #2a100d,0 5px 5px #0008;
 }
 .plan-icon{position:relative;display:block;width:24px;height:24px;flex:none}
+.utility-menu .plan-icon{width:var(--utility-symbol-size);height:var(--utility-symbol-size)}
 .plan-icon::before,.plan-icon::after{content:"";position:absolute}
 .plan-icon::before{
  inset:13% 15% 6% 4%;border-radius:50%;
