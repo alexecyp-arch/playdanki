@@ -1,4 +1,4 @@
-import {createGoalsStore,dueDate,formatDuration,MONTH_DAYS} from './store.mjs';
+import {createGoalsStore,dueDate,formatDuration,MONTH_DAYS,YEAR_DAYS} from './store.mjs';
 import {createLockedStore} from '../temponotes/locked-store.mjs';
 import {unlockNotes} from '../temponotes/locked-crypto.mjs';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
@@ -10,10 +10,11 @@ const app=initializeApp(JSON.parse($('auth-config').textContent).firebase);
 const auth=getAuth(app),db=sdk.getFirestore(app);
 const panel=$('goals-panel'),list=$('goals-list'),name=$('goals-name'),status=$('goals-status');
 const durationButtons=[
- ['-1 M','Subtract 1 month',-MONTH_DAYS],
+ ['+1 Y','Add 1 year',YEAR_DAYS],
  ['+1 M','Add 1 month',MONTH_DAYS],
- ['-1 D','Subtract 1 day',-1],
  ['+1 D','Add 1 day',1],
+ ['-1 M','Subtract 1 month',-MONTH_DAYS],
+ ['-1 D','Subtract 1 day',-1],
 ];
 let store,rows=[],synced=false,busy=false,epoch=0;
 const unavailable=()=>busy||!synced||!navigator.onLine;
@@ -51,18 +52,18 @@ function render(){
    details.append(duration);
   }
   const controls=element('div','monthly-counter-controls goal-controls');
+  const actions=element('div','monthly-counter-actions');
   for(const [text,label,delta] of durationButtons){
-   const button=element('button','',text);
+   const button=element('button',delta<0?'goal-decrease':'',text);
    button.type='button';
    button.dataset.goalButton=goal.id+':'+delta;
    button.setAttribute('aria-label',label+' for '+goal.name);
    button.disabled=unavailable()||(delta<0&&goal.days===0);
    button.onclick=()=>save(()=>store.adjust(goal.id,delta),button.dataset.goalButton);
-   controls.append(button);
+   (delta<0?actions:controls).append(button);
   }
   details.append(controls);
 
-  const actions=element('div','monthly-counter-actions');
   const remove=element('button','','×');
   remove.type='button';
   remove.disabled=unavailable();
@@ -71,7 +72,7 @@ function render(){
   remove.onclick=()=>{
    if(confirm('Remove "'+goal.name+'"?'))save(()=>store.remove(goal.id),'',()=>name.focus());
   };
-  actions.append(remove);
+  actions.prepend(remove);
 
   item.append(details,actions);
   if(goal.days){

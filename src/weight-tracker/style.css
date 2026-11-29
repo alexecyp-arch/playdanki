@@ -156,10 +156,11 @@ svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
 #goals-status{display:block;margin:0 0 14px;text-align:center;font-size:11px}
 #goals-status:empty{display:none}
 .goal-item h3{margin-bottom:8px;font-size:clamp(21px,3vw,28px);line-height:1.2}
-.goal-item .goal-duration{display:block;margin:0 0 8px;font-size:14px}
+.goal-item .goal-duration{display:block;margin:0 0 8px;font-size:14px;color:#e8d5b7}
 .goal-item .goal-controls{flex-wrap:wrap}
 .goal-item .goal-controls button{min-width:42px;font-size:11px;white-space:nowrap}
-.goal-item .plan-date{white-space:nowrap;font-size:12px;color:#e8d5b7}
+.goal-item .goal-decrease{font-size:10px;white-space:nowrap}
+.goal-item .plan-date{white-space:nowrap;font-size:14px;text-transform:none}
 .planner-page :is(main button,.page-links a){
  box-shadow:inset 0 1px #f7c68570,inset 0 -2px #29100a,0 3px #31130e,0 5px 7px #0009;
 }

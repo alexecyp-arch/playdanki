@@ -1,5 +1,5 @@
 export const MONTH_DAYS=30;
-const YEAR_DAYS=12*MONTH_DAYS;
+export const YEAR_DAYS=12*MONTH_DAYS;
 const NAME_LIMIT=240;
 const dayMs=86400000;
 const dueDateFormat=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
