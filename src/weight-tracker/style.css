@@ -157,9 +157,10 @@ svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
 #goals-status:empty{display:none}
 .goal-item h3{margin-bottom:8px;font-size:clamp(21px,3vw,28px);line-height:1.2}
 .goal-item .goal-duration{display:block;margin:0 0 8px;font-size:14px;color:#e8d5b7}
-.goal-item .goal-controls{flex-wrap:wrap}
-.goal-item .goal-controls button{min-width:42px;font-size:11px;white-space:nowrap}
-.goal-item .goal-decrease{font-size:10px;white-space:nowrap}
+.goal-item{--plan-action-width:68px;grid-template-columns:var(--plan-action-width) minmax(0,1fr) var(--plan-action-width)}
+.goal-item .monthly-counter-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 4px}
+.goal-item .goal-adjust{font-size:10px;white-space:nowrap}
+@media(max-width:440px){.goal-item{--plan-action-width:64px}}
 .goal-item .plan-date{white-space:nowrap;font-size:14px;text-transform:none}
 .planner-page :is(main button,.page-links a){
  box-shadow:inset 0 1px #f7c68570,inset 0 -2px #29100a,0 3px #31130e,0 5px 7px #0009;
@@ -172,6 +173,12 @@ svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
 #plans-password{width:min(220px,62vw);text-transform:none}
 #plans-password::placeholder{text-transform:uppercase}
 #plans-lock-status{display:block;font-size:11px}
+.goal-item .monthly-progress{position:relative}
+.goal-item .monthly-progress::after{
+ content:"";position:absolute;inset:1px;pointer-events:none;
+ background:linear-gradient(to right,transparent calc(100% - 1px),#ead7b366 0) 0 0 / calc(100% / 12) 100% repeat-x;
+ clip-path:inset(0 1px 0 0);
+}
 .goal-item .monthly-progress progress{
  height:24px;border:1px solid #5a4431;
  background:#070706;box-shadow:inset 0 4px 6px #000,inset 0 -1px #b18c6160,0 3px 6px #000a;

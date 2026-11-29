@@ -11,10 +11,10 @@ const auth=getAuth(app),db=sdk.getFirestore(app);
 const panel=$('goals-panel'),list=$('goals-list'),name=$('goals-name'),status=$('goals-status');
 const durationButtons=[
  ['+1 D','Add 1 day',1],
- ['+1 M','Add 1 month',MONTH_DAYS],
- ['+1 Y','Add 1 year',YEAR_DAYS],
  ['-1 D','Subtract 1 day',-1],
+ ['+1 M','Add 1 month',MONTH_DAYS],
  ['-1 M','Subtract 1 month',-MONTH_DAYS],
+ ['+1 Y','Add 1 year',YEAR_DAYS],
 ];
 let store,rows=[],synced=false,busy=false,epoch=0;
 let orderSnapshot=null,orderTimer;
@@ -36,7 +36,6 @@ function element(tag,className,text){
 function render(){
  const orderDays=goal=>orderSnapshot?.get(goal.id)??goal.days;
  const sorted=[...rows].sort((a,b)=>orderDays(a)-orderDays(b));
- const longest=rows.reduce((max,goal)=>Math.max(max,goal.days),1);
  const focus=document.activeElement?.dataset?.goalButton;
  $('goals-add').disabled=unavailable();
  const fragment=document.createDocumentFragment();
@@ -56,10 +55,9 @@ function render(){
    }
    details.append(duration);
   }
-  const controls=element('div','monthly-counter-controls goal-controls');
   const actions=element('div','monthly-counter-actions');
   for(const [text,label,delta] of durationButtons){
-   const button=element('button',delta<0?'goal-decrease':'',text);
+   const button=element('button','goal-adjust',text);
    button.type='button';
    button.dataset.goalButton=goal.id+':'+delta;
    button.setAttribute('aria-label',label+' for '+goal.name);
@@ -70,9 +68,8 @@ function render(){
     resumeOrderTimer();
     save(()=>store.adjust(goal.id,delta),button.dataset.goalButton);
    };
-   (delta<0?actions:controls).append(button);
+   actions.append(button);
   }
-  details.append(controls);
 
   const remove=element('button','','×');
   remove.type='button';
@@ -82,14 +79,14 @@ function render(){
   remove.onclick=()=>{
    if(confirm('Remove "'+goal.name+'"?'))save(()=>store.remove(goal.id),'',()=>name.focus());
   };
-  actions.prepend(remove);
+  actions.append(remove);
 
   item.append(details,actions);
   if(goal.days){
    const progress=element('div','monthly-progress');
    const bar=element('progress');
-   bar.max=longest;bar.value=goal.days;
-   bar.setAttribute('aria-label',goal.name+' duration relative to the longest plan');
+   bar.max=YEAR_DAYS;bar.value=Math.min(goal.days,YEAR_DAYS);
+   bar.setAttribute('aria-label',goal.name+' duration on a 12-month scale');
    progress.append(bar);item.append(progress);
   }
   fragment.append(item);
