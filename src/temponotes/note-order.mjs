@@ -1,14 +1,27 @@
 import {endOfDay,MAX_NOTE_ORDER_ITEMS,orderKey} from './daily-notes.mjs';
+import {localDay} from './eternal.mjs';
 const recurring=id=>id.startsWith('eternal:');
 
+export function createDayOrder(notes,ids,now){
+ const expiries={};
+ for(const note of notes){
+  const key=orderKey(note.id);
+  if(recurring(key))expiries[key]=note.expiresAt;
+ }
+ return {day:localDay(new Date(now)),ids,expiries};
+}
+
 // Explicit ordering changes display order only, never expiry or note text.
-export function orderNotes(notes,order=[],now=Date.now()){
+export function orderNotes(notes,order=[],now=Date.now(),dayOrder=null){
  const ranks=new Map((Array.isArray(order)?order:[]).map((id,i)=>[id,i]));
+ const sameDay=dayOrder?.day===localDay(new Date(now));
+ const dayRanks=new Map((sameDay?dayOrder.ids:[]).map((id,i)=>[id,i]));
  const midnight=endOfDay(now);
  const rank=note=>{
-  const key=orderKey(note.id);
-  if(recurring(key)&&note.expiresAt>midnight)return Infinity;
-  return ranks.get(key)??Infinity;
+  const key=orderKey(note.id),isRecurring=recurring(key);
+  if(dayRanks.has(key)&&(!isRecurring||dayOrder.expiries?.[key]===note.expiresAt))return dayRanks.get(key);
+  if(isRecurring&&note.expiresAt>midnight)return Infinity;
+  return dayRanks.size+(ranks.get(key)??Infinity);
  };
  return [...notes].sort((a,b)=>rank(a)-rank(b)||a.expiresAt-b.expiresAt||b.createdAt-a.createdAt||b.id.localeCompare(a.id));
 }

@@ -51,7 +51,7 @@ for(const [id,body,days] of [[a,'A',[1,3,4,5]],[b,'B',[1,4,5]],[c,'C',[2,3]]]){
 const saveOrder=async visible=>assert.equal((await call('/api/note-order','POST',{ids:visible.map(key)})).status,200);
 const visibleOrder=async()=>{
  const data=await get();
- return orderNotes(occurrences(data.eternalNotes,clock,data.eternalAdjustments),data.noteOrder,clock).map(note=>note.eternalId);
+ return orderNotes(occurrences(data.eternalNotes,clock,data.eternalAdjustments),data.noteOrder,clock,data.dayOrder).map(note=>note.eternalId);
 };
 await saveOrder([b,a]);assert.deepEqual(await visibleOrder(),[b,a]);
 clock=new Date(2026,10,3,12).getTime();
@@ -63,8 +63,13 @@ store.dispose();store=await createNotesStore({auth,db:{},sdk,uid:'bob',now:()=>c
 assert.deepEqual(await visibleOrder(),[b,a],'Ordering different days keeps the saved order when notes meet again');
 const extensionDay='2026-11-05';
 assert.equal((await call('/api/eternal','PATCH',{id:b,occurrenceId:key(b)+':'+extensionDay,days:1})).status,200);
-assert.deepEqual(await visibleOrder(),[a,b],'A note with more than one day left sorts by expiry');
+assert.deepEqual(await visibleOrder(),[a,b],'Adding time moves the note out of its saved one-day order');
+await saveOrder([b,a]);
+assert.deepEqual(await visibleOrder(),[b,a],'Ordering today can put a note with more time first');
+store.dispose();store=await createNotesStore({auth,db:{},sdk,uid:'bob',now:()=>clock});
+assert.deepEqual(await visibleOrder(),[b,a],'Today’s order for an extended note survives a reload');
 await saveOrder([a,b]);
+assert.deepEqual(await visibleOrder(),[a,b],'Reordering today replaces the day order');
 clock=new Date(2026,10,6,12).getTime();
 assert.deepEqual(await visibleOrder(),[b,a],'An extension does not erase the one-day order');
 await saveOrder([a,b]);

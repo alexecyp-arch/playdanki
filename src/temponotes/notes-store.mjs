@@ -1,10 +1,10 @@
 import {endOfDay,dayDeadline,nextDay,orderKey,validOrder} from './daily-notes.mjs';
 import {validSchedule,localDay,occurrences,noteColors} from './eternal.mjs';
-import {mergeNoteOrder} from './note-order.mjs';
+import {createDayOrder,mergeNoteOrder} from './note-order.mjs';
 // Private, account-scoped adapter for the original Temponote interface.
 export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
   const {doc,collection,setDoc,getDoc,serverTimestamp,onSnapshot,runTransaction,deleteDoc}=sdk;
-  let disposed=false,offset=0,notes=new Map(),eternal=new Map(),syncError=null,eternalError=null,adjustments={},noteOrder=[],colors={};
+  let disposed=false,offset=0,notes=new Map(),eternal=new Map(),syncError=null,eternalError=null,adjustments={},noteOrder={ids:[],dayOrder:null},colors={};
   const check=()=>{if(disposed||auth.currentUser?.uid!==uid)throw Error('Please sign in again.');};
   const time=()=>now()+offset;
   const reference=id=>doc(db,'users',uid,'temponotes',id);
@@ -15,7 +15,13 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
   const stopColors=onSnapshot(colorRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)colors=readColors(s);},()=>{});
   const firstColors=getDoc(colorRef).then(s=>{check();colors=readColors(s);});
   const orderRef=doc(db,'users',uid,'progress','note-order');
-  const readOrder=s=>{try{const ids=JSON.parse(s.data().value).ids;return validOrder(ids)?ids:[];}catch{return [];}};
+  const readOrder=s=>{
+    try{
+      const {ids,dayOrder}=JSON.parse(s.data().value);
+      const validDay=dayOrder&&typeof dayOrder.day==='string'&&validOrder(dayOrder.ids)&&dayOrder.expiries&&typeof dayOrder.expiries==='object';
+      return {ids:validOrder(ids)?ids:[],dayOrder:validDay?dayOrder:null};
+    }catch{return {ids:[],dayOrder:null};}
+  };
   const stopOrder=onSnapshot(orderRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)noteOrder=readOrder(s);},()=>{});
   const firstOrder=getDoc(orderRef).then(s=>{check();noteOrder=readOrder(s);});
   const adjustmentsRef=doc(db,'users',uid,'progress','eternal-note-times');
@@ -56,14 +62,16 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
       if(route.pathname==='/api/note-order'){
         const {ids}=JSON.parse(options.body||'{}');if(method!=='POST'||!validOrder(ids))throw Error('Invalid note order.');
         const midnight=endOfDay(t),existingRecurring=new Set([...eternal.keys()].map(id=>'eternal:'+id));
-        const oneDayRecurring=new Set(occurrences([...eternal.values()],t,adjustments).filter(note=>note.expiresAt<=midnight).map(note=>orderKey(note.id)));
+        const recurringToday=occurrences([...eternal.values()],t,adjustments);
+        const oneDayRecurring=new Set(recurringToday.filter(note=>note.expiresAt<=midnight).map(note=>orderKey(note.id)));
+        const dayOrder=createDayOrder(recurringToday,ids,t);
         const saved=await runTransaction(db,async tx=>{
           check();const state=await tx.get(orderRef);check();
-          const next=mergeNoteOrder(readOrder(state),ids,existingRecurring,oneDayRecurring);
-          tx.set(orderRef,{value:JSON.stringify({ids:next}),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});
+          const next={ids:mergeNoteOrder(readOrder(state).ids,ids,existingRecurring,oneDayRecurring),dayOrder};
+          tx.set(orderRef,{value:JSON.stringify(next),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});
           return next;
         });
-        check();noteOrder=saved;return Response.json({ok:true,ids:saved});
+        check();noteOrder=saved;return Response.json({ok:true,...saved});
       }
       if(route.pathname!=='/api/notes'&&route.pathname!=='/api/eternal')throw Error('Invalid request.');
       if(route.pathname==='/api/eternal'){
@@ -102,7 +110,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
             .catch(()=>{}).finally(()=>cleaning.delete(n.id));
         }
         notes=new Map([...notes].map(([id,n])=>[id,n.expiresAt>t?{...n,expiresAt:n.daily===true?n.expiresAt:dayDeadline(n.expiresAt),daily:true}:n]));
-        return Response.json({noteOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown'})),eternalAdjustments:adjustments,serverNow:t});
+        return Response.json({noteOrder:noteOrder.ids,dayOrder:noteOrder.dayOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown'})),eternalAdjustments:adjustments,serverNow:t});
       }
       if(method==='DELETE'){
         const id=new URL(url,'https://playdanki.com').searchParams.get('id');
