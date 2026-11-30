@@ -22,7 +22,7 @@ function renderWeightSummary(){
   ? 'CALORIES TO LOSE = '+Math.round(Math.max(0,latestKg-targetKg)*7000).toLocaleString('en-GB')
   : '';
  const summary=$('calories-to-lose');
- const fatLabel=bodyFat?'EST. BODY FAT (ADULT) = MALE '+bodyFat.male.toFixed(1)+'% / FEMALE '+bodyFat.female.toFixed(1)+'%':'';
+ const fatLabel=bodyFat?'EST. BODY FAT (ADULT) · M = '+bodyFat.male.toFixed(1)+'% / F = '+bodyFat.female.toFixed(1)+'%':'';
  summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
  summary.hidden=!summary.textContent;
 }
