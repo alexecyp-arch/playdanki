@@ -1,4 +1,4 @@
-import {heightInMeters,kilograms} from './model.mjs';
+import {bodyFatAge,heightInMeters,kilograms} from './model.mjs';
 export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()=>{}}){
  let active=true,ready=false,targetReady=false;
  const check=()=>{if(!active||auth.currentUser?.uid!==uid)throw Error('SIGN IN');};
@@ -12,7 +12,7 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
  const targetRef=sdk.doc(db,'users',uid,'progress','weight-target');
  function readSettings(snapshot){
   const saved=snapshot.exists()?JSON.parse(snapshot.data().value):{};
-  return {kg:saved.kg==null?null:kilograms(saved.kg,'KG'),heightM:heightInMeters(saved.heightM)};
+  return {kg:saved.kg==null?null:kilograms(saved.kg,'KG'),heightM:heightInMeters(saved.heightM),age:bodyFatAge(saved.age)};
  }
  async function saveSettings(changes){
   check();if(!targetReady)throw Error('OFFLINE');
@@ -25,7 +25,7 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
  }
  const stopTarget=sdk.onSnapshot(targetRef,{includeMetadataChanges:true},snapshot=>{
   if(!active||auth.currentUser?.uid!==uid||snapshot.metadata?.hasPendingWrites)return;
-  try{const {kg,heightM}=readSettings(snapshot);targetReady=!snapshot.metadata?.fromCache;onTarget(kg,targetReady,heightM);}
+  try{const {kg,heightM,age}=readSettings(snapshot);targetReady=!snapshot.metadata?.fromCache;onTarget(kg,targetReady,heightM,age);}
   catch{targetReady=false;onTarget(null,false,null);}
  },()=>{if(active){targetReady=false;onTarget(null,false,null);}});
  return {
@@ -43,6 +43,12 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
    if(!empty&&heightM===null)throw Error('HEIGHT');
    await saveSettings({heightM});
    return heightM;
+  },
+  async setAge(value){
+   const empty=String(value).trim()==='',age=bodyFatAge(value);
+   if(!empty&&age===null)throw Error('AGE');
+   await saveSettings({age});
+   return age;
   },
   dispose(){active=false;ready=targetReady=false;stop();stopTarget();}
  };

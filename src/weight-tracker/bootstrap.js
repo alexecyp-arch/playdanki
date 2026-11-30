@@ -12,33 +12,35 @@ function scheduleChart(){
  if(pendingChart)return;
  pendingChart=requestAnimationFrame(()=>{pendingChart=0;render();});
 }
-let store=null,entries=[],unit='KG',ready=false,saving=false,generation=0,selectedId=null,targetKg=null,heightM=null,targetReady=false;
-function controls(){const disabled=!ready||saving||!navigator.onLine;$('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;$('set-target').disabled=$('set-height').disabled=!targetReady||saving||!navigator.onLine;}
+let store=null,entries=[],unit='KG',ready=false,saving=false,generation=0,selectedId=null,targetKg=null,heightM=null,bodyFatAge=null,targetReady=false;
+function controls(){const disabled=!ready||saving||!navigator.onLine;$('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;$('set-target').disabled=$('set-height').disabled=$('set-age').disabled=!targetReady||saving||!navigator.onLine;}
 function renderWeightSummary(){
  const latestKg=entries.at(-1)?.kg;
  const bmi=bodyMassIndex(latestKg,heightM);
- const bodyFat=estimateBodyFat(bmi);
+ const bodyFat=estimateBodyFat(bmi,bodyFatAge);
  const calories=latestKg!==undefined&&targetKg!==null
   ? 'CALORIES TO LOSE = '+Math.round(Math.max(0,latestKg-targetKg)*7000).toLocaleString('en-GB')
   : '';
  const summary=$('calories-to-lose');
- const fatLabel=bodyFat?'EST. BODY FAT (ADULT) · M = '+bodyFat.male.toFixed(1)+'% / F = '+bodyFat.female.toFixed(1)+'%':'';
+ const estimateBasis=bodyFatAge===null?'ADULT':'AGE '+bodyFatAge;
+ const fatLabel=bodyFat?'EST. BODY FAT ('+estimateBasis+') · M = '+bodyFat.male.toFixed(1)+'% / F = '+bodyFat.female.toFixed(1)+'%':'';
  summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
  summary.hidden=!summary.textContent;
 }
 function render(){const selected=entries.find(p=>p.id===selectedId);if(!selected)selectedId=null;$('selected-entry').hidden=!selected;$('selected-value').textContent=selected?Number(weight(selected.kg,unit).toFixed(2)).toLocaleString()+' '+unit+' · '+new Date(selected.time).toLocaleString('en-GB'):'';const targetTime=forecastTargetTime(entries,targetKg);$('change-rate').hidden=targetKg===null;renderWeightSummary();$('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);chartSize=currentChartSize();chartDay=new Date().toDateString();draw($('chart'),entries,unit,{selectedId,targetKg,heightM,onSelect:id=>{if(saving)return;selectedId=id;render();}});controls();}
-function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';clearChart($('chart'));scheduleChart();}
+function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;bodyFatAge=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height','target-age'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';clearChart($('chart'));scheduleChart();}
 const sleepLogs=mountSleep({auth,db,sdk,signInReady:true});
 const clearAll=()=>{window.dispatchEvent(new Event('danki-private-auth-clearing'));sleepLogs.clear();clear();};
 beforeAuthStateChanged(auth,clearAll);window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user)return;sleepLogs.open(user);const current=generation;$('auth-gate').hidden=true;$('weight-form').hidden=$('target-controls').hidden=false;
- store=createWeightStore({auth,db,sdk,uid:user.uid,onTarget:(kg,online,savedHeight)=>{
+ store=createWeightStore({auth,db,sdk,uid:user.uid,onTarget:(kg,online,savedHeight,savedAge=null)=>{
    if(current!==generation)return;
    const targetChanged=targetKg!==kg;
    const chartChanged=targetChanged||heightM!==savedHeight;
    if(targetChanged&&document.activeElement!==$('target-weight'))$('target-weight').value=kg===null?'':Number(weight(kg,unit).toFixed(4));
    if(heightM!==savedHeight&&document.activeElement!==$('target-height'))$('target-height').value=savedHeight??'';
-   targetKg=kg;heightM=savedHeight;targetReady=online;
+   if(bodyFatAge!==savedAge&&document.activeElement!==$('target-age'))$('target-age').value=savedAge??'';
+   targetKg=kg;heightM=savedHeight;bodyFatAge=savedAge;targetReady=online;
    if(chartChanged)scheduleChart();
    else{renderWeightSummary();controls();}
   },onChange:rows=>{if(current!==generation)return;entries=rows;scheduleChart();},onStatus:(text,online)=>{if(current!==generation)return;ready=online;if(!saving)$('status').textContent=text;controls();}});
@@ -60,6 +62,23 @@ $('height-form').addEventListener('submit',async event=>{
   render();
  }catch(error){
   if(current===generation)$('status').textContent=navigator.onLine?(error.message==='HEIGHT'?'HEIGHT':'RETRY'):'OFFLINE';
+ }finally{
+  if(current===generation){saving=false;controls();}
+ }
+});
+$('age-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(saving||!store||!targetReady)return;
+ const current=generation;
+ saving=true;controls();$('status').textContent='SAVING';
+ try{
+  const savedAge=await store.setAge($('target-age').value);
+  if(current!==generation)return;
+  bodyFatAge=savedAge;
+  $('status').textContent='SAVED';
+  renderWeightSummary();
+ }catch(error){
+  if(current===generation)$('status').textContent=navigator.onLine?(error.message==='AGE'?'AGE MUST BE 18–80':'RETRY'):'OFFLINE';
  }finally{
   if(current===generation){saving=false;controls();}
  }
