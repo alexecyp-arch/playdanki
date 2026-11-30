@@ -96,8 +96,8 @@
 .timebox-chart-bar{height:100%;min-width:0}
 /* A quiet stone finish over an opaque base; no transparency through the cards. */
 .temponote-workspace{--stone-finish:radial-gradient(ellipse 170% 95% at -12% -35%,transparent 62%,#ffffff0c 63%,#00000012 64%,transparent 65.5%),radial-gradient(ellipse 180% 110% at 115% 130%,transparent 55%,#ffffff09 56%,transparent 57%,#00000012 58%,transparent 60%),linear-gradient(122deg,transparent 29%,#ffffff06 30%,transparent 31.5% 69%,#00000012 70%,#ffffff08 71%,transparent 72.5%),linear-gradient(145deg,#ffffff08,#00000012)}
-.note,.note.selected,.note-footer,.note.selected .note-footer,.composer-wrap>form,.timebox-card .timebox-run{background-image:var(--stone-finish)}
-.note,.note.selected,.composer-wrap>form{background-image:linear-gradient(#000000f5,#000000f5),url('./note-sparkles-black-v3.jpg');background-size:cover;background-position:center 55%}
+.note-footer,.note.selected .note-footer,.composer-wrap>form,.timebox-card .timebox-run{background-image:var(--stone-finish)}
+.composer-wrap>form{background-image:linear-gradient(#000000f5,#000000f5),url('./note-sparkles-black-v3.jpg');background-size:cover;background-position:center 55%}
 .note-footer,.note.selected .note-footer{background-image:none}
 .timebox-card.running .timebox-run,.timebox-card.running .timebox-move,.timebox-card.running .timebox-edit{background:#050607;color:#fff;background-image:none}
 .timebox-card:not(.running) .timebox-run{background-color:#080a0e;background-image:linear-gradient(#0005,#0005),url('./note-sparkles-black-v3.jpg');background-size:cover;background-position:center 55%;color:#fff}
@@ -471,6 +471,10 @@ html[data-danki-theme="charcoal"] .note .expiry.expires-today{text-shadow:0 1px 
 .eternal-days .eternal-daily{flex:1.35}
 html[data-danki-theme="charcoal"] .note-footer[data-wood-color="black-charcoal"] > .expiry{color:#f2ece2;text-shadow:0 1px #000,0 -1px #fff2}
 
+html body .note.note:not(.selected){
+ background:#0e1b35;
+ box-shadow:0 3px #050607,0 5px 5px #0004;
+}
 html body .note.note.selected{
  background-color:#503323;
  background-image:linear-gradient(160deg,#e1a45428 0%,#27100610 45%,#160a06a0 100%),var(--note-wood,none);
