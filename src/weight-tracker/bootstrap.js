@@ -4,7 +4,7 @@ import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,sig
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import {createWeightStore} from './store.mjs';
 import {clearChart,draw} from './chart.mjs';
-import {bodyMassIndex,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
+import {bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
 const $=id=>document.getElementById(id),app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=getAuth(app),db=sdk.getFirestore(app);
 let pendingChart=0,chartSize='',chartDay='';
 const currentChartSize=()=>`${$('chart').parentElement.clientWidth}:${window.innerHeight}`;
@@ -17,11 +17,13 @@ function controls(){const disabled=!ready||saving||!navigator.onLine;$('add').di
 function renderWeightSummary(){
  const latestKg=entries.at(-1)?.kg;
  const bmi=bodyMassIndex(latestKg,heightM);
+ const bodyFat=estimateBodyFat(bmi);
  const calories=latestKg!==undefined&&targetKg!==null
   ? 'CALORIES TO LOSE = '+Math.round(Math.max(0,latestKg-targetKg)*7000).toLocaleString('en-GB')
   : '';
  const summary=$('calories-to-lose');
- summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1)].filter(Boolean).join(', ');
+ const fatLabel=bodyFat?'EST. BODY FAT (ADULT) = MALE '+bodyFat.male.toFixed(1)+'% / FEMALE '+bodyFat.female.toFixed(1)+'%':'';
+ summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
  summary.hidden=!summary.textContent;
 }
 function render(){const selected=entries.find(p=>p.id===selectedId);if(!selected)selectedId=null;$('selected-entry').hidden=!selected;$('selected-value').textContent=selected?Number(weight(selected.kg,unit).toFixed(2)).toLocaleString()+' '+unit+' · '+new Date(selected.time).toLocaleString('en-GB'):'';const targetTime=forecastTargetTime(entries,targetKg);$('change-rate').hidden=targetKg===null;renderWeightSummary();$('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);chartSize=currentChartSize();chartDay=new Date().toDateString();draw($('chart'),entries,unit,{selectedId,targetKg,heightM,onSelect:id=>{if(saving)return;selectedId=id;render();}});controls();}

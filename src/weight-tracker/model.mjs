@@ -11,6 +11,14 @@ export function bodyMassIndex(kg,height){
  const bmi=kg/height**2;
  return bmi>0?bmi:null;
 }
+export function estimateBodyFat(bmi){
+ // Janmahasatian et al. (2005), adult fat-free mass as a share of body weight.
+ if(!Number.isFinite(bmi)||bmi<17.1||bmi>69.9)return null;
+ return {
+  male:100*(1-9270/(6680+216*bmi)),
+  female:100*(1-9270/(8780+244*bmi)),
+ };
+}
 export function formatForecastDate(time){
  if(time===null)return '—';
  const date=new Date(time),day=date.getDate();
