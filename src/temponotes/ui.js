@@ -51,27 +51,64 @@ export function mount(root,request,{visible=true,locked}={}){
  const stopLocked=locked?mountLocked(root,locked):()=>{};
  const duration=m=>[Math.floor(m/60)?Math.floor(m/60)+'H':'',m%60?m%60+'M':''].filter(Boolean).join(' ');
  const format=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
- let renderedMinute=null,nextExpiry=Infinity;
+ const clockLabel=$('.current-time'),calendar=$('.current-calendar'),orderStatus=$('.order-status'),cardStates=new WeakMap();
+ let renderedMinute=null,renderedDay='',nextExpiry=Infinity;
+ let sendWasBusy=false;
  function tick(){
   if(disposed||!visible||document.hidden)return;
   const now=Date.now()+offset;
   if(orderUntil||now>=nextExpiry||Math.floor(now/60000)!==renderedMinute)render();
  }
  function showError(message=''){if(disposed)return;error.textContent=message;error.hidden=!message;}
- function controls(){input.disabled=busy;sendButton.disabled=busy||!input.value.trim();sendButton.innerHTML=busy?'…':sendIcon;}
+ function controls(){
+  input.disabled=busy;sendButton.disabled=busy||!input.value.trim();
+  if(sendWasBusy!==busy){sendWasBusy=busy;sendButton.innerHTML=busy?'…':sendIcon;}
+ }
  function visibleNotes(t){return [...notes.filter(n=>n.expiresAt>t),...occurrences(schedules,t,adjustments)];}
  function activeNotes(t){return orderNotes(visibleNotes(t),order,t,orderUntil?orderDraft:dayOrder);}
- function render(){
-  if(disposed||!visible)return;const t=Date.now()+offset,time=$('.current-time');renderedMinute=Math.floor(t/60000);time.textContent=format.format(t);$('.current-calendar').textContent=calendarLabel(t);time.dateTime=new Date(t).toISOString();orderButton.disabled=!!orderUntil||savingOrder;
-  const status=$('.order-status');status.hidden=!orderUntil&&!savingOrder;status.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK NOTES IN ORDER':savingOrder?'SAVING ORDER…':'';
+ function render(prepare=false){
+  if(disposed||(!visible&&!prepare))return;
+  const t=Date.now()+offset,minute=Math.floor(t/60000),day=new Date(t).toDateString();
+  if(renderedMinute!==minute){renderedMinute=minute;clockLabel.textContent=format.format(t);clockLabel.dateTime=new Date(t).toISOString();}
+  if(renderedDay!==day){renderedDay=day;calendar.textContent=calendarLabel(t);}
+  orderButton.disabled=!!orderUntil||savingOrder;
+  orderStatus.hidden=!orderUntil&&!savingOrder;orderStatus.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK NOTES IN ORDER':savingOrder?'SAVING ORDER…':'';
   if(deleteAnimations.size)return;
   const active=activeNotes(t),ids=new Set(active.map(n=>n.id));
   nextExpiry=active.reduce((soonest,n)=>Math.min(soonest,n.expiresAt),Infinity);
   for(const [id,li]of nodes)if(!ids.has(id)&&!deleting.has(id)){li.remove();nodes.delete(id);}
   active.forEach((n,i)=>{
    let li=nodes.get(n.id);if(!li){li=document.createElement('li');li.dataset.id=n.id;li.innerHTML=`<article class="note"><div class="note-heading"><div class="note-body"><p></p></div></div><div class="note-footer"><span class="expiry"></span><div class="note-time-buttons" role="group"><button data-day="1">+DAY</button></div><button class="delete" title="Delete note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div></article>`;li.style.setProperty('--note-wood',noteWoodTexture(n.eternalId||n.id));nodes.set(n.id,li);}
-   li.querySelector('article').classList.toggle('eternal',!!n.eternalId);li.querySelector('article').classList.toggle('selected',!!orderUntil&&chosen.includes(orderKey(n.id)));const body=li.querySelector('.note-body');body.tabIndex=orderUntil?0:-1;if(orderUntil){body.setAttribute('role','button');body.setAttribute('aria-pressed',String(chosen.includes(orderKey(n.id))));}else{body.removeAttribute('role');body.removeAttribute('aria-pressed');}body.setAttribute('aria-label',(orderUntil?'Choose order for note: ':'Note: ')+n.body);if(li.querySelector('p').textContent!==n.body)li.querySelector('p').textContent=n.body;
-   const footer=li.querySelector('.note-footer'),woodColor=n.color||'brown',barColor=noteColors[woodColor]||noteColors.brown;footer.dataset.woodColor=woodColor;footer.style.backgroundColor=footer.style.borderTopColor=barColor;const expiry=li.querySelector('.expiry');expiry.textContent=remainingDaysRoman(n.expiresAt,t);expiry.classList.toggle('expires-today',expiry.textContent==='I');expiry.title='Expires '+new Date(n.expiresAt).toLocaleString();li.querySelector('[role=group]').setAttribute('aria-label','Note actions '+(i+1));li.querySelector('.delete').setAttribute('aria-label','Delete note '+(i+1));for(const b of li.querySelectorAll('button'))b.disabled=extending.has(n.id)||!!orderUntil||savingOrder;if(list.children[i]!==li)list.insertBefore(li,list.children[i]||null);
+   const ordering=!!orderUntil,selected=ordering&&chosen.includes(orderKey(n.id)),disabled=extending.has(n.id)||ordering||savingOrder;
+   const woodColor=n.color||'brown',prior=cardStates.get(li);
+   if(list.children[i]!==li)list.insertBefore(li,list.children[i]||null);
+   if(prior?.day===day&&prior.expiresAt===n.expiresAt&&prior.index===i&&prior.text===n.body&&
+       prior.ordering===ordering&&prior.selected===selected&&prior.disabled===disabled&&prior.woodColor===woodColor)return;
+   const roman=prior?.day===day&&prior.expiresAt===n.expiresAt?prior.roman:remainingDaysRoman(n.expiresAt,t);
+   if(!prior||prior.text!==n.body||prior.ordering!==ordering||prior.selected!==selected){
+    const body=li.querySelector('.note-body');
+    li.firstElementChild.classList.toggle('eternal',!!n.eternalId);
+    li.firstElementChild.classList.toggle('selected',selected);
+    body.tabIndex=ordering?0:-1;
+    if(ordering){body.setAttribute('role','button');body.setAttribute('aria-pressed',String(selected));}
+    else{body.removeAttribute('role');body.removeAttribute('aria-pressed');}
+    body.setAttribute('aria-label',(ordering?'Choose order for note: ':'Note: ')+n.body);
+    if(prior?.text!==n.body)body.firstElementChild.textContent=n.body;
+   }
+   if(prior?.woodColor!==woodColor){
+    const footer=li.querySelector('.note-footer'),barColor=noteColors[woodColor]||noteColors.brown;
+    footer.dataset.woodColor=woodColor;footer.style.backgroundColor=footer.style.borderTopColor=barColor;
+   }
+   if(prior?.roman!==roman||prior?.expiresAt!==n.expiresAt){
+    const expiry=li.querySelector('.expiry');expiry.textContent=roman;expiry.classList.toggle('expires-today',roman==='I');
+    expiry.title='Expires '+new Date(n.expiresAt).toLocaleString();
+   }
+   if(prior?.index!==i){
+    li.querySelector('[role=group]').setAttribute('aria-label','Note actions '+(i+1));
+    li.querySelector('.delete').setAttribute('aria-label','Delete note '+(i+1));
+   }
+   if(prior?.disabled!==disabled)for(const button of li.querySelectorAll('button'))button.disabled=disabled;
+   cardStates.set(li,{day,text:n.body,ordering,selected,disabled,woodColor,roman,expiresAt:n.expiresAt,index:i});
   });
  }
  function selectNote(event){if(!orderUntil||Date.now()>=orderUntil||event.target.closest('button'))return;const li=event.target.closest('li');if(!li)return;if(event.type==='keydown'){if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();if(event.repeat)return;}else if(window.getSelection()?.toString())return;const id=orderKey(li.dataset.id);if(!chosen.includes(id)){chosen.push(id);render();}}
@@ -98,7 +135,7 @@ export function mount(root,request,{visible=true,locked}={}){
   }catch(e){dayOrder=previous;showError(e.message);}
   finally{savingOrder=false;render();}
  }
- async function load(){const start=Date.now();try{const r=await request('/api/notes',{cache:'no-store'});if(!r.ok)throw Error('Could not sync notes. Please refresh or sign in again.');const data=await r.json();if(disposed||start<lastSync)return;lastSync=start;offset=data.serverNow-Date.now();notes=data.notes;schedules=data.eternalNotes||[];adjustments=data.eternalAdjustments||{};if(!orderUntil&&!savingOrder){order=data.noteOrder||[];dayOrder=data.dayOrder??null;}loaded=true;eternal.render();render();showError();}catch(e){showError(e.message);}}
+ async function load(){const start=Date.now();try{const r=await request('/api/notes',{cache:'no-store'});if(!r.ok)throw Error('Could not sync notes. Please refresh or sign in again.');const data=await r.json();if(disposed||start<lastSync)return;lastSync=start;offset=data.serverNow-Date.now();notes=data.notes;schedules=data.eternalNotes||[];adjustments=data.eternalAdjustments||{};if(!orderUntil&&!savingOrder){order=data.noteOrder||[];dayOrder=data.dayOrder??null;}const firstLoad=!loaded;loaded=true;eternal.render();render(firstLoad);showError();}catch(e){showError(e.message);}}
  async function send(){if(busy||!input.value.trim())return;busy=true;showError();controls();try{draft??=crypto.randomUUID();const r=await request('/api/notes',{method:'POST',body:JSON.stringify({body:input.value,id:draft})});if(!r.ok)throw Error('Could not save. Your note is still here. Try again.');if(disposed)return;input.value='';draft=null;lastSync=Date.now();await load();$('#note-list').scrollTo({top:0,behavior:'smooth'});input.disabled=false;input.focus();}catch(e){showError(e.message);}finally{busy=false;if(!disposed){controls();render();}}}
  async function foldDeletedNote(li){
   if(!li.animate)return;
@@ -110,7 +147,7 @@ export function mount(root,request,{visible=true,locked}={}){
    {height:height*.35+'px',opacity:.55,transform:'perspective(700px) rotateX(-65deg)',offset:.75},
    {height:'0px',opacity:0,transform:'perspective(700px) rotateX(-90deg)'}
   ];
-  const animation=li.animate(frames,{duration:reduced?180:matchMedia('(min-width:761px)').matches?650:420,easing:'cubic-bezier(.4,0,.65,1)',fill:'forwards'});
+  const animation=li.animate(frames,{duration:reduced?90:matchMedia('(min-width:761px)').matches?325:210,easing:'cubic-bezier(.4,0,.65,1)',fill:'forwards'});
   deleteAnimations.add(animation);try{await animation.finished;}catch{}finally{deleteAnimations.delete(animation);}
  }
 

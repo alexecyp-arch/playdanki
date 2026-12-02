@@ -133,12 +133,28 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
    add('title',{},title,dot);
   }
  }
+ let selectedPoint=null;
+ function markSelected(point,selected){
+  point.group.setAttribute('aria-pressed',String(selected));
+  point.dot.setAttribute('r',point.latest?(selected?8:7):selected?5:3);
+  point.dot.setAttribute('fill',selected?'#a9c7ff':point.latest?'#92e0b1':'#fff');
+ }
  for(const p of data.points){
   const label=valueLabel(p.value)+' · '+(daily?dateLabel(p.time):entryDateTime.format(p.time)),selected=p.id===selectedId;
   const group=add('g',{'aria-label':label,'data-entry':p.id,class:daily?'protein-point':'weight-point',...(onSelect?{role:'button',tabindex:0,'aria-pressed':String(selected)}:{})});
   for(const attrs of [{cx:pointX(p),cy:y(p.value),r:14,fill:'transparent'},{cx:pointX(p),cy:y(p.value),r:p===latest?(selected?8:7):selected?5:3,fill:selected?'#a9c7ff':p===latest?'#92e0b1':'#fff',...(p===latest?{stroke:'var(--danki-bg, #071e48)','stroke-width':2}:{})}]){const circle=document.createElementNS(namespace,'circle');for(const [k,v]of Object.entries(attrs))circle.setAttribute(k,v);group.append(circle);}
+  if(onSelect){
+   const point={group,dot:group.lastElementChild,latest:p===latest};
+   if(selected)selectedPoint=point;
+   const select=()=>{
+    if(onSelect(p.id)===false||selectedPoint===point)return;
+    if(selectedPoint)markSelected(selectedPoint,false);
+    markSelected(point,true);selectedPoint=point;
+   };
+   group.addEventListener('click',select);
+   group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!event.repeat)select();}});
+  }
   const title=document.createElementNS(namespace,'title');title.textContent=label;group.append(title);
-  if(onSelect){group.addEventListener('click',()=>onSelect(p.id));group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!event.repeat)onSelect(p.id);}});}
  }
  if(latest){
   const px=pointX(latest),py=y(latest.value);

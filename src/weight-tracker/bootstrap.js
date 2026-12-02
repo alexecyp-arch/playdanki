@@ -27,7 +27,26 @@ function renderWeightSummary(){
  summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
  summary.hidden=!summary.textContent;
 }
-function render(){const selected=entries.find(p=>p.id===selectedId);if(!selected)selectedId=null;$('selected-entry').hidden=!selected;$('selected-value').textContent=selected?Number(weight(selected.kg,unit).toFixed(2)).toLocaleString()+' '+unit+' · '+new Date(selected.time).toLocaleString('en-GB'):'';const targetTime=forecastTargetTime(entries,targetKg);$('change-rate').hidden=targetKg===null;renderWeightSummary();$('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);chartSize=currentChartSize();chartDay=new Date().toDateString();draw($('chart'),entries,unit,{selectedId,targetKg,heightM,onSelect:id=>{if(saving)return;selectedId=id;render();}});controls();}
+function renderSelection(){
+ const selected=entries.find(p=>p.id===selectedId);
+ if(!selected)selectedId=null;
+ $('selected-entry').hidden=!selected;
+ $('selected-value').textContent=selected?Number(weight(selected.kg,unit).toFixed(2)).toLocaleString()+' '+unit+' · '+new Date(selected.time).toLocaleString('en-GB'):'';
+}
+function selectWeight(id){
+ if(saving)return false;
+ selectedId=id;renderSelection();controls();
+}
+function render(){
+ renderSelection();
+ const targetTime=forecastTargetTime(entries,targetKg);
+ $('change-rate').hidden=targetKg===null;
+ renderWeightSummary();
+ $('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);
+ chartSize=currentChartSize();chartDay=new Date().toDateString();
+ draw($('chart'),entries,unit,{selectedId,targetKg,heightM,onSelect:selectWeight});
+ controls();
+}
 function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;bodyFatAge=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height','target-age'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';clearChart($('chart'));scheduleChart();}
 const sleepLogs=mountSleep({auth,db,sdk,signInReady:true});
 const clearAll=()=>{window.dispatchEvent(new Event('danki-private-auth-clearing'));sleepLogs.clear();clear();};

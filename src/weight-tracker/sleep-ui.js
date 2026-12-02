@@ -21,7 +21,7 @@ export function mountSleep({auth,db,sdk}){
   selected.hidden=duration===undefined;
   selected.textContent=duration===undefined?'':sleepDateLabel.format(Date.parse(selectedDay)).toUpperCase()+' · '+formatSleepDuration(duration);
  }
- function selectDay(day){selectedDay=day;render();}
+ function selectDay(day){selectedDay=day;showSelection();}
  function render(){
   const today=sleepDay();
   if(!$('date').value||$('date').value===shownDay)$('date').value=today;
