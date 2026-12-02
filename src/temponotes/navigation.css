@@ -503,6 +503,7 @@ html body .note.note.selected{
   display:flex;
   flex-direction:column;
  }
+ .notes-only .notes-wrap > ol > li > .note{align-items:stretch}
  .notes-only .notes-wrap > ol > li > .note,
  .notes-only .notes-wrap .note-heading{flex:1 0 auto}
 }
