@@ -22,7 +22,7 @@ for(const kind of ['time','reps']){
 }
 assert.equal(chartValue({...task,runningSince:now-60000},now,'day','2026-10-29'),60300);
 assert.equal(chartValue({...task,runningSince:now-60000},now,'ytd'),60600);
-assert.equal(calendarLabel(now),'THURSDAY - 29 OCTOBER - AUTUMN');
+assert.equal(calendarLabel(new Date(now)),'THURSDAY · OCTOBER · AUTUMN');
 for(const [month,season]of [[0,'WINTER'],[2,'SPRING'],[5,'SUMMER'],[8,'AUTUMN'],[11,'WINTER']])assert(calendarLabel(new Date(2026,month,1)).endsWith(season));
 for(const file of ['dist/programming.html','dist/quant.html'])assert(!(await fs.readFile(file,'utf8')).includes('\r'),'Browser CSP hash input must use normalized line endings');
 console.log('Calendar/YTD passed: selected day, empty/future dates, year boundary, live timers, both task types, seasons and browser line-ending normalization.');

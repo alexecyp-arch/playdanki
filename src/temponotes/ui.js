@@ -1,7 +1,7 @@
 import {orderKey,finishOrder,remainingDaysRoman} from './daily-notes.mjs';
 import {calendarLabel} from './calendar.mjs';
 import {confirmDelete} from './confirm-delete.js';
-import {noteColors,occurrences} from './eternal.mjs';
+import {localDay,noteColors,occurrences} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
 import {createDayOrder,orderNotes} from './note-order.mjs';
 import {mountLocked} from './locked-ui.js';
@@ -41,7 +41,7 @@ function noteWoodTexture(id){
 // The original Temponote layout, rendered with browser APIs instead of React.
 export function mount(root,request,{visible=true,locked}={}){
  const confirmController=new AbortController();
- root.innerHTML=`<div class="temponote-workspace notes-only"><main class="app"><header class="header"><div class="brand"><div class="brand-title"><span class="brand-icon" aria-hidden="true">◷</span><h1>TEMPONOTE</h1></div><div class="brand-meta"><time class="current-time" aria-label="Current time"></time><span class="current-calendar" aria-label="Day date and season"></span></div></div></header><section class="notes-area" id="note-list" aria-label="Your notes"><div class="notes-wrap"><ol></ol></div></section><footer class="composer"><div class="composer-wrap"><div class="composer-top"></div><form><label class="sr-only" for="note">Write a note</label><textarea id="note" maxlength="10000" placeholder="Write a note…" rows="2"></textarea><button class="send" type="submit" disabled aria-label="Send note"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v15"/></svg></button></form><p class="order-status" role="status" aria-live="polite" hidden></p><p class="error" role="alert" hidden></p></div></footer></main></div>`;
+ root.innerHTML=`<div class="temponote-workspace notes-only"><main class="app"><header class="header"><div class="brand"><div class="brand-title"><span class="brand-icon" aria-hidden="true">◷</span><h1>TEMPONOTE</h1></div><time class="current-date"></time><div class="brand-meta"><time class="current-time" aria-label="Current time"></time><span class="current-calendar" aria-label="Weekday, month and season"></span></div></div></header><section class="notes-area" id="note-list" aria-label="Your notes"><div class="notes-wrap"><ol></ol></div></section><footer class="composer"><div class="composer-wrap"><div class="composer-top"></div><form><label class="sr-only" for="note">Write a note</label><textarea id="note" maxlength="10000" placeholder="Write a note…" rows="2"></textarea><button class="send" type="submit" disabled aria-label="Send note"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v15"/></svg></button></form><p class="order-status" role="status" aria-live="polite" hidden></p><p class="error" role="alert" hidden></p></div></footer></main></div>`;
  const $=s=>root.querySelector(s),input=$('textarea'),list=$('ol'),error=$('.error'),sendButton=$('.send'),sendIcon=sendButton.innerHTML,nodes=new Map(),extending=new Set(),deleting=new Set(),deleteAnimations=new Set();
  let notes=[],schedules=[],adjustments={},order=[],orderUntil=0,chosen=[],orderBase=[],orderTimer,savingOrder=false,busy=false,draft=null,offset=0,disposed=false,lastSync=0,loaded=false;
  let dayOrder=null,orderDraft=null;
@@ -51,7 +51,7 @@ export function mount(root,request,{visible=true,locked}={}){
  const stopLocked=locked?mountLocked(root,locked):()=>{};
  const duration=m=>[Math.floor(m/60)?Math.floor(m/60)+'H':'',m%60?m%60+'M':''].filter(Boolean).join(' ');
  const format=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
- const clockLabel=$('.current-time'),calendar=$('.current-calendar'),orderStatus=$('.order-status'),cardStates=new WeakMap();
+ const clockLabel=$('.current-time'),dateLabel=$('.current-date'),calendar=$('.current-calendar'),orderStatus=$('.order-status'),cardStates=new WeakMap();
  let renderedMinute=null,renderedDay='',nextExpiry=Infinity;
  let sendWasBusy=false;
  function tick(){
@@ -68,9 +68,15 @@ export function mount(root,request,{visible=true,locked}={}){
  function activeNotes(t){return orderNotes(visibleNotes(t),order,t,orderUntil?orderDraft:dayOrder);}
  function render(prepare=false){
   if(disposed||(!visible&&!prepare))return;
-  const t=Date.now()+offset,minute=Math.floor(t/60000),day=new Date(t).toDateString();
+  const t=Date.now()+offset,minute=Math.floor(t/60000),date=new Date(t),day=date.toDateString();
   if(renderedMinute!==minute){renderedMinute=minute;clockLabel.textContent=format.format(t);clockLabel.dateTime=new Date(t).toISOString();}
-  if(renderedDay!==day){renderedDay=day;calendar.textContent=calendarLabel(t);}
+  if(renderedDay!==day){
+   renderedDay=day;
+   dateLabel.textContent=String(date.getDate());
+   dateLabel.dateTime=localDay(date);
+   dateLabel.title=date.toLocaleDateString('en-GB',{dateStyle:'long'});
+   calendar.textContent=calendarLabel(date);
+  }
   orderButton.disabled=!!orderUntil||savingOrder;
   orderStatus.hidden=!orderUntil&&!savingOrder;orderStatus.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK NOTES IN ORDER':savingOrder?'SAVING ORDER…':'';
   if(deleteAnimations.size)return;

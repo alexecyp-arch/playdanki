@@ -442,19 +442,30 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 .notes-only .brand{width:100%;justify-content:center;text-align:center}
 @media(max-width:600px){.notes-only .header,.has-note-day-timer .notes-only .header{padding-left:16px;padding-right:16px}}
 
-/* Two centred lines: smaller title above the clock and calendar. */
-.notes-only .brand{flex-direction:column;flex-wrap:nowrap;gap:6px}
+/* Keep the day number prominent between the title and calendar details. */
+.notes-only .brand{flex-direction:column;flex-wrap:nowrap;gap:5px}
 .brand-title,.brand-meta{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%}
-.notes-only .brand-icon{font-size:24px;line-height:1}
-.notes-only .brand h1{font-size:16px}
-.brand-meta{flex-wrap:nowrap;white-space:nowrap}
+.notes-only .brand-icon{font-size:17px;line-height:1}
+.notes-only .brand h1{font-size:12px;letter-spacing:.18em}
+.notes-only .current-date{
+ color:#f8e9c7;
+ font:italic 700 clamp(68px,8vw,112px)/.94 Georgia,'Times New Roman',serif;
+ text-shadow:0 2px #50351d,0 4px 8px #000b,0 0 18px #000a;
+}
+.brand-meta{flex-wrap:wrap;gap:3px 8px;white-space:nowrap}
+.notes-only .brand-meta :is(.current-time,.current-calendar){font-size:11px;letter-spacing:.045em}
+.notes-only .brand-meta .current-time{margin-left:0}
 .brand-meta .current-calendar{flex-basis:auto}
-@media(max-width:600px){.notes-only .brand-icon{font-size:22px}.notes-only .brand h1{font-size:12px}}
+@media(max-width:600px){
+ .notes-only .brand-icon{font-size:15px}
+ .notes-only .brand h1{font-size:10px}
+ .notes-only .brand-meta :is(.current-time,.current-calendar){font-size:9px}
+}
 
 /* Keep note text centered without a numbered gutter. */
 .note-heading{align-items:center;justify-content:center}
 .note .note-body{text-align:center}
-.note .note-body p{font-size:18px;line-height:1.5}
+.note .note-body p{font-size:18px;line-height:1.5;color:#191510;text-shadow:none}
 html[data-danki-theme="charcoal"] .note .expiry{color:#2a111a;text-shadow:none}
 
 html[data-danki-theme="charcoal"] .note .expiry.expires-today{color:#fff}
@@ -471,24 +482,24 @@ html[data-danki-theme="charcoal"] .note .expiry.expires-today{text-shadow:0 1px 
 .eternal-days .eternal-daily{flex:1.35}
 html[data-danki-theme="charcoal"] .note-footer[data-wood-color="black-charcoal"] > .expiry{color:#f2ece2;text-shadow:0 1px #000,0 -1px #fff2}
 
-html body .note.note:not(.selected){
- background:#050505;
- box-shadow:inset 0 2px #242424,inset 1px 0 #161616,inset -1px 0 #030303,inset 0 -2px #030303,0 4px #020202,0 6px 8px #0008;
+html body .note.note{
+ background-color:#e8e0cb;
+ background-image:linear-gradient(172deg,#fcf8ed80,#c6b59b38),var(--danki-wood-grain,none);
+ background-blend-mode:normal,soft-light;
+ background-size:100% 100%,480px 80px;
+ background-position:center;
+ background-repeat:no-repeat,repeat;
+ box-shadow:inset 0 2px #fff8e9,inset 2px 0 #fff6e2,inset -2px 0 #ad9978,inset 0 -2px #a18b69,0 4px #5b442e,0 6px 8px #0008;
 }
 html body .note.note.selected{
- background-color:#503323;
- background-image:linear-gradient(160deg,#e1a45428 0%,#27100610 45%,#160a06a0 100%),var(--note-wood,none);
- background-blend-mode:normal,soft-light;
- background-size:100% 100%,420px 100%;
- background-position:center;
- background-repeat:no-repeat,repeat-x;
+ background-color:#dfc69a;
  box-shadow:0 4px #24130c,0 7px 12px #0009;
 }
 .note.selected::after{
  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
  box-shadow:inset 0 2px #efd096,inset 2px 0 #c18e4f,inset -2px 0 #6f4227,inset 0 -3px #422414;
 }
-.note .note-body[role="button"]:focus-visible{outline-color:#f1cc90}
+.note .note-body[role="button"]:focus-visible{outline-color:#66451e}
 
 @media(min-width:901px) and (hover:hover) and (pointer:fine){
  .notes-only .app{width:min(100%,1000px)}
@@ -507,3 +518,4 @@ html body .note.note.selected{
  .notes-only .notes-wrap > ol > li > .note,
  .notes-only .notes-wrap .note-heading{flex:1 0 auto}
 }
+
