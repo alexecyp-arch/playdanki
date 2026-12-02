@@ -490,3 +490,13 @@ html body .note.note.selected{
 }
 .note .note-body[role="button"]:focus-visible{outline-color:#f1cc90}
 
+@media(min-width:901px) and (hover:hover) and (pointer:fine){
+ .notes-only .app{width:min(100%,1000px)}
+ .notes-only .composer-wrap{max-width:760px}
+ .notes-only .notes-wrap > ol{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:18px;
+  align-items:start;
+ }
+}
