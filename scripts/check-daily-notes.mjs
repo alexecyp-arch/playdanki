@@ -32,7 +32,7 @@ let data=await get(),occ=occurrences(data.eternalNotes,clock)[0];assert.equal(or
 await call('/api/eternal','PATCH',{id:id(4),occurrenceId:occ.id,days:1});clock=endOfDay(clock)+1000;data=await get();
 let active=occurrences(data.eternalNotes,clock,data.eternalAdjustments);assert.equal(active[0].color,'purple','Recurring carry keeps its selected bar colour');assert.equal(active.length,1,'Carry does not duplicate tomorrow recurring note');assert.equal(active[0].id,occ.id);
 await call('/api/eternal','PATCH',{id:id(4),dismiss:true});data=await get();assert.equal(occurrences(data.eternalNotes,clock,data.eternalAdjustments).length,0,'Carried recurring note can be dismissed');
-const newPalette=['black-charcoal','golden-oak','redwood','weathered-ash'];
+const newPalette=['black-charcoal','golden-oak','redwood','weathered-ash','olive-wood'];
 for(const [index,color] of newPalette.entries()){
  assert.equal((await call('/api/eternal','POST',{...schedule,id:id(5+index),color})).status,200);
 }
