@@ -1,4 +1,4 @@
-import {bodyMassIndex,chartData} from './model.mjs';
+import {bodyMassIndex,weight} from './model.mjs';
 import {sleepChartData,formatSleepDuration,sleepDay} from './sleep.mjs';
 const namespace='http://www.w3.org/2000/svg';
 const numberFormat=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
@@ -36,28 +36,34 @@ export function clearChart(svg){
  svg.replaceChildren();
  svg.style.removeProperty('width');
 }
-export function draw(svg,entries,unit,{selectedId=null,onSelect=()=>{},targetKg=null,heightM=null}={}){
- const data=chartData(entries,unit,targetKg);
- if(!data.points.length&&data.target===null)data.y=[0,10];
- const step=tickStep(data.y[1]);
- data.y=[0,Math.ceil(data.y[1]/step)*step];
- const today=Date.parse(sleepDay());
- const bmiByDay=new Map();
- for(const point of data.points){
-  const day=Date.parse(sleepDay(point.time));
-  point.plotTime=localChartTime(point.time);
-  const value=bodyMassIndex(point.kg,heightM);
-  if(value!==null)bmiByDay.set(day,{day,time:point.plotTime,value});
- }
- const bmi=heightM!==null?[...bmiByDay.values()]:null;
- drawSeries(svg,data,{unit,axis:'WEIGHT ('+unit+')',selectedId,onSelect,step,today,bmi});
+export function drawWeight(svg,data,unit,{selectedId=null,onSelect=null}={}){
+ const minimum=weight(40,unit);
+ const upper=Math.max(minimum+weight(10,unit),data.y[1]);
+ const step=tickStep(upper,minimum);
+ const y=[minimum,minimum+Math.ceil((upper-minimum)/step)*step];
+ const points=data.points.map(point=>({...point,plotTime:localChartTime(point.time)}));
+ drawSeries(svg,{...data,points,y},{unit,axis:'WEIGHT ('+unit+')',selectedId,onSelect,step,today:Date.parse(sleepDay())});
 }
-function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,onSelect=null,bmi=null}){
+export function drawBmi(svg,weights,heightM){
+ const days=new Map();
+ for(const point of weights){
+  const value=bodyMassIndex(point.kg,heightM);
+  if(value===null)continue;
+  const day=sleepDay(point.time),time=Date.parse(day);
+  days.set(day,{time,value,id:day});
+ }
+ const points=[...days.values()];
+ const upper=points.reduce((max,p)=>Math.max(max,p.value),26);
+ const step=Math.max(1,tickStep(upper,18));
+ const y=[18,18+Math.ceil((upper-18)/step)*step];
+ drawSeries(svg,{points,y,target:null},{axis:'BMI',unit:'',step,today:Date.parse(sleepDay()),daily:true});
+}
+function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,onSelect=null}){
  const scroll=svg.parentElement;
  if(!scroll.clientWidth)return;
  const leftScale=scroll.previousElementSibling,rightScale=scroll.nextElementSibling;
  const atEnd=scroll.scrollWidth-scroll.clientWidth-scroll.scrollLeft<4;
- rightScale.toggleAttribute('hidden',bmi===null);
+ const isBmi=axis==='BMI';
  const first=data.points[0],latest=data.points.at(-1);
  const firstDay=first?(daily?first.time:Date.parse(sleepDay(first.time))):today;
  const lastDay=Math.max(today,latest?(daily?latest.time:Date.parse(sleepDay(latest.time))):today);
@@ -66,7 +72,7 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
  const width=Math.max(scroll.clientWidth,dayCount*18+12);
  const height=window.innerWidth>600?Math.max(260,window.innerHeight-255):Math.max(260,Math.min(420,scroll.parentElement.clientWidth*.48));
  const left=6,right=width-6,top=25,bottom=height-55;
- const x=t=>left+((t-start)/dayMs+.5)/dayCount*(right-left),y=v=>bottom-(v-data.y[0])/(data.y[1]-data.y[0])*(bottom-top);
+ const x=t=>left+((t-start)/dayMs+.5)/dayCount*(right-left),y=v=>bottom-(Math.max(data.y[0],v)-data.y[0])/(data.y[1]-data.y[0])*(bottom-top);
  const pointX=p=>x(p.plotTime??p.time);
  const contents=document.createDocumentFragment(),leftTicks=document.createDocumentFragment(),rightTicks=document.createDocumentFragment();
  svg.setAttribute('viewBox',`0 0 ${width} ${height}`);svg.style.height=height+'px';svg.style.width=width+'px';
@@ -76,7 +82,7 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
  }
  const add=(tag,attrs={},text,parent=contents)=>{const e=document.createElementNS(namespace,tag);for(const [k,v]of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;parent.append(e);return e;};
  const number=n=>numberFormat.format(Number(n.toFixed(1)));
- const valueLabel=n=>axis==='SLEEP (HOURS)'?formatSleepDuration(n):number(n)+' '+unit;
+ const valueLabel=n=>axis==='SLEEP (HOURS)'?formatSleepDuration(n):isBmi?'BMI '+n.toFixed(1):number(n)+' '+unit;
  const occupied=[];
  function pointLabel(px,py,label,className,size,preferBelow=false){
   const textWidth=label.length*size*.66;
@@ -98,9 +104,9 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
   return add('text',{x:box.l,y:box.y,class:className,'pointer-events':'none'},label);
  }
  const leftWidth=leftScale.clientWidth;
- for(let i=0;i<=Math.round(data.y[1]/step);i++){const value=i*step,py=y(value);add('line',{x1:left,x2:right,y1:py,y2:py,stroke:'#c4c8cf','stroke-width':1.5,class:'chart-grid'});add('text',{x:leftWidth-3,y:py+4,'text-anchor':'end',class:'chart-y-tick'},number(value),leftTicks);}
+ for(let i=0;i<=Math.round((data.y[1]-data.y[0])/step);i++){const value=data.y[0]+i*step,py=y(value);add('line',{x1:left,x2:right,y1:py,y2:py,stroke:'#c4c8cf','stroke-width':1.5,class:'chart-grid'});add('text',{x:leftWidth-3,y:py+4,'text-anchor':'end',class:isBmi?'chart-y-tick bmi-y-tick bmi-axis-label':'chart-y-tick'},number(value),leftTicks);}
  add('line',{x1:left,x2:left,y1:top,y2:bottom,stroke:'#fff','stroke-width':2,class:'chart-axis'});add('line',{x1:left,x2:right,y1:bottom,y2:bottom,stroke:'#fff','stroke-width':2,class:'chart-axis'});
- if(data.target!==null){const py=y(data.target),kind=daily?'daily':'weight';add('line',{x1:left,x2:right,y1:py,y2:py,stroke:daily?'#ff626b':'#92e0b1','stroke-width':2.5,'stroke-opacity':1,'stroke-dasharray':'5 5',class:kind+'-target-line'});add('text',{x:right-5,y:py-8,'text-anchor':'end',class:kind+'-target-label'},'TARGET '+number(data.target)+' '+unit);}
+ if(data.target!==null){const py=y(data.target),kind=daily?'daily':'weight';add('line',{x1:left,x2:right,y1:py,y2:py,stroke:daily?'#ff626b':'#92e0b1','stroke-width':2.5,'stroke-opacity':1,'stroke-dasharray':'5 5',class:kind+'-target-line'});add('text',{x:right-5,y:py-8,'text-anchor':'end',class:kind+'-target-label'},'TARGET '+number(data.target)+' '+unit+(data.target<data.y[0]?' ↓':''));}
  let monthRight=-Infinity;
  for(let time=start;time<=lastDay;time+=dayMs){
   const px=x(time),date=new Date(time),day=date.getUTCDate();
@@ -112,27 +118,8 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
    monthRight=px+50;
   }
  }
- add('text',{transform:`translate(13 ${(top+bottom)/2}) rotate(-90)`,'text-anchor':'middle'},axis,leftTicks);
- if(data.points.length>1)add('polyline',{points:data.points.map(p=>pointX(p)+','+y(p.value)).join(' '),fill:'none',stroke:'#fff','stroke-width':3.5,'stroke-linejoin':'round','stroke-linecap':'round'});
- let bmiY;
- if(bmi!==null){
-  const max=bmi.reduce((highest,p)=>Math.max(highest,p.value),26);
-  const bmiStep=Math.max(1,tickStep(max,18)),steps=Math.ceil((max-18)/bmiStep);
-  bmiY=value=>bottom-(Math.max(18,value)-18)/(steps*bmiStep)*(bottom-top);
-  add('line',{x1:1,x2:1,y1:top,y2:bottom,stroke:bmiColor,'stroke-width':2},undefined,rightTicks);
-  add('text',{x:rightScale.clientWidth/2,y:17,'text-anchor':'middle',class:'bmi-axis-label bmi-axis-heading'},'BMI',rightTicks);
-  for(let i=0;i<=steps;i++){
-   const value=18+i*bmiStep,py=bmiY(value);
-   add('line',{x1:1,x2:5,y1:py,y2:py,stroke:bmiColor},undefined,rightTicks);
-   add('text',{x:8,y:py+4,class:'bmi-y-tick bmi-axis-label'},number(value),rightTicks);
-  }
-  if(bmi.length>1)add('polyline',{class:'bmi-line',points:bmi.map(p=>x(p.time)+','+bmiY(p.value)).join(' '),fill:'none',stroke:bmiColor,'stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'});
-  for(const p of bmi){
-   const title=dateLabel(p.day)+' · BMI '+p.value.toFixed(1);
-   const dot=add('circle',{class:'bmi-point',cx:x(p.time),cy:bmiY(p.value),r:3.5,fill:bmiColor,'data-bmi':p.value,'data-date':new Date(p.day).toISOString().slice(0,10),'aria-label':title});
-   add('title',{},title,dot);
-  }
- }
+ add('text',{transform:`translate(13 ${(top+bottom)/2}) rotate(-90)`,'text-anchor':'middle',class:isBmi?'bmi-axis-label':''},axis,leftTicks);
+ if(data.points.length>1)add('polyline',{class:isBmi?'bmi-line':'chart-line',points:data.points.map(p=>pointX(p)+','+y(p.value)).join(' '),fill:'none',stroke:isBmi?bmiColor:'#fff','stroke-width':3.5,'stroke-linejoin':'round','stroke-linecap':'round'});
  let selectedPoint=null;
  function markSelected(point,selected){
   point.group.setAttribute('aria-pressed',String(selected));
@@ -141,8 +128,12 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
  }
  for(const p of data.points){
   const label=valueLabel(p.value)+' · '+(daily?dateLabel(p.time):entryDateTime.format(p.time)),selected=p.id===selectedId;
-  const group=add('g',{'aria-label':label,'data-entry':p.id,class:daily?'protein-point':'weight-point',...(onSelect?{role:'button',tabindex:0,'aria-pressed':String(selected)}:{})});
-  for(const attrs of [{cx:pointX(p),cy:y(p.value),r:14,fill:'transparent'},{cx:pointX(p),cy:y(p.value),r:p===latest?(selected?8:7):selected?5:3,fill:selected?'#a9c7ff':p===latest?'#92e0b1':'#fff',...(p===latest?{stroke:'var(--danki-bg, #071e48)','stroke-width':2}:{})}]){const circle=document.createElementNS(namespace,'circle');for(const [k,v]of Object.entries(attrs))circle.setAttribute(k,v);group.append(circle);}
+  const group=add('g',{'aria-label':label,'data-entry':p.id,class:isBmi?'bmi-point':daily?'protein-point':'weight-point',...(isBmi?{'data-bmi':p.value,'data-date':p.id}:{}),...(onSelect?{role:'button',tabindex:0,'aria-pressed':String(selected)}:{})});
+  for(const attrs of [{cx:pointX(p),cy:y(p.value),r:14,fill:'transparent'},{cx:pointX(p),cy:y(p.value),r:p===latest?(selected?8:7):selected?5:3,fill:isBmi?bmiColor:selected?'#a9c7ff':p===latest?'#92e0b1':'#fff',...(p===latest?{stroke:'var(--danki-bg, #071e48)','stroke-width':2}:{})}]){const circle=document.createElementNS(namespace,'circle');for(const [k,v]of Object.entries(attrs))circle.setAttribute(k,v);group.append(circle);}
+  if(p.value<data.y[0]){
+   const px=pointX(p);
+   add('path',{d:`M ${px-4} ${bottom+2} l 8 0 -4 5 z`,fill:isBmi?bmiColor:'#fff'},undefined,group);
+  }
   if(onSelect){
    const point={group,dot:group.lastElementChild,latest:p===latest};
    if(selected)selectedPoint=point;
@@ -159,18 +150,12 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
  if(latest){
   const px=pointX(latest),py=y(latest.value);
   const targetNearby=data.target!==null&&Math.abs(py-y(data.target))<24;
-  pointLabel(px,py,valueLabel(latest.value),'weight-latest-label',13,targetNearby&&py+20<bottom);
+  pointLabel(px,py,valueLabel(latest.value),isBmi?'bmi-latest-label':'weight-latest-label',13,targetNearby&&py+20<bottom);
  }
- const latestBmi=bmi?.at(-1);
- if(latestBmi){
-  pointLabel(x(latestBmi.time),bmiY(latestBmi.value),'BMI '+latestBmi.value.toFixed(1),'bmi-latest-label',13);
- }
- if(!daily){
+ if(!daily||isBmi){
   for(const [point,name] of extrema(data.points)){
-   pointLabel(pointX(point),y(point.value),name+' '+valueLabel(point.value),'weight-extreme-label',8);
-  }
-  for(const [point,name] of extrema(bmi??[])){
-   pointLabel(x(point.time),bmiY(point.value),name+' '+point.value.toFixed(1),'bmi-extreme-label',8);
+   const label=name+' '+(isBmi?point.value.toFixed(1):valueLabel(point.value));
+   pointLabel(pointX(point),y(point.value),label,isBmi?'bmi-extreme-label':'weight-extreme-label',8);
   }
  }
  svg.replaceChildren(contents);

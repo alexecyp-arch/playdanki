@@ -1,10 +1,9 @@
-import {mountSleep} from './sleep-ui.js';
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import {createWeightStore} from './store.mjs';
-import {clearChart,draw} from './chart.mjs';
-import {bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
+import {clearChart,drawWeight,drawBmi} from './chart.mjs';
+import {chartData,bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
 const $=id=>document.getElementById(id),app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=getAuth(app),db=sdk.getFirestore(app);
 let pendingChart=0,chartSize='',chartDay='';
 const currentChartSize=()=>`${$('chart').parentElement.clientWidth}:${window.innerHeight}`;
@@ -24,8 +23,11 @@ function renderWeightSummary(){
  const summary=$('calories-to-lose');
  const estimateBasis=bodyFatAge===null?'ADULT':'AGE '+bodyFatAge;
  const fatLabel=bodyFat?'EST. BODY FAT ('+estimateBasis+') · M = '+bodyFat.male.toFixed(1)+'% / F = '+bodyFat.female.toFixed(1)+'%':'';
- summary.textContent=[calories,bmi===null?'':'BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
- summary.hidden=!summary.textContent;
+ summary.textContent=calories;
+ summary.hidden=!calories;
+ $('bmi-summary').textContent=bmi===null
+  ? (heightM===null?'Set your height below to see BMI.':'Add a weight to see BMI.')
+  : ['BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
 }
 function renderSelection(){
  const selected=entries.find(p=>p.id===selectedId);
@@ -44,14 +46,15 @@ function render(){
  renderWeightSummary();
  $('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);
  chartSize=currentChartSize();chartDay=new Date().toDateString();
- draw($('chart'),entries,unit,{selectedId,targetKg,heightM,onSelect:selectWeight});
+ const data=chartData(entries,unit,targetKg);
+ drawWeight($('chart'),data,unit,{selectedId,onSelect:selectWeight});
+ if(!$('bmi-panel').hidden)drawBmi($('bmi-chart'),data.points,heightM);
  controls();
 }
-function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;bodyFatAge=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height','target-age'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';clearChart($('chart'));scheduleChart();}
-const sleepLogs=mountSleep({auth,db,sdk,signInReady:true});
-const clearAll=()=>{window.dispatchEvent(new Event('danki-private-auth-clearing'));sleepLogs.clear();clear();};
+function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;bodyFatAge=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height','target-age'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';$('bmi-panel').hidden=true;$('bmi-summary').textContent='';clearChart($('bmi-chart'));clearChart($('chart'));scheduleChart();}
+const clearAll=()=>{window.dispatchEvent(new Event('danki-private-auth-clearing'));clear();};
 beforeAuthStateChanged(auth,clearAll);window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
-onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user)return;sleepLogs.open(user);const current=generation;$('auth-gate').hidden=true;$('weight-form').hidden=$('target-controls').hidden=false;
+onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user)return;$('bmi-panel').hidden=false;const current=generation;$('auth-gate').hidden=true;$('weight-form').hidden=$('target-controls').hidden=false;
  store=createWeightStore({auth,db,sdk,uid:user.uid,onTarget:(kg,online,savedHeight,savedAge=null)=>{
    if(current!==generation)return;
    const targetChanged=targetKg!==kg;
@@ -115,7 +118,6 @@ window.addEventListener('message',event=>{
  if(parent!==window&&event.source===parent&&event.origin===location.origin&&
     event.data?.type==='danki-weight-visibility'&&event.data.visible){
    if(chartSize!==currentChartSize()||chartDay!==new Date().toDateString())scheduleChart();
-   sleepLogs.renderIfResized();
  }
 });window.addEventListener('resize',scheduleChart);scheduleChart();
 setInterval(()=>{if(!document.hidden&&new Date().toDateString()!==chartDay)scheduleChart();},30000);
