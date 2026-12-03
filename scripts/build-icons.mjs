@@ -12,7 +12,7 @@ export async function buildIcons(root){
  async function writePng(name,size){const bytes=Buffer.from(assets[size],'base64');await fs.writeFile(new URL('dist/'+name,root),bytes);return '/'+name+'?v='+hash(bytes);}
  const apple=await writePng('apple-touch-icon.png',180),android=[];
  for(const size of [192,512])android.push({src:await writePng('icon-'+size+'.png',size),sizes:size+'x'+size,type:'image/png',purpose:'any'});
- const manifest=JSON.stringify({name:'PlayDanki',short_name:'PlayDanki',id:'/',start_url:'/',display:'browser',icons:android},null,2)+'\n';
+ const manifest=JSON.stringify({name:'PlayDanki',short_name:'PlayDanki',id:'/',start_url:'/',scope:'/',display:'standalone',icons:android},null,2)+'\n';
  await fs.writeFile(new URL('dist/manifest.webmanifest',root),manifest);
  return `<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico?v=${version}"><link rel="icon" type="image/png" sizes="192x192" href="${android[0].src}"><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${version}"><link rel="apple-touch-icon" sizes="180x180" href="${apple}"><link rel="manifest" href="/manifest.webmanifest?v=${hash(manifest)}">`;
 }
