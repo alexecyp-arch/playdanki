@@ -30,13 +30,15 @@ export function createDayTimerStore({auth,db,sdk,uid,now=Date.now}){
    state=readTimer(snapshot.exists()?snapshot.data().value:undefined,now());revision=next;ready=true;error='';emit();
   }catch{ready=false;error='COULD NOT READ TIMER';emit();}
  },()=>{ready=false;error='COULD NOT SYNC TIMER';emit();});
+ async function save(update){
+   check();if(!ready)throw Error('WAIT FOR CLOUD SYNC');let saved,next;
+   await sdk.runTransaction(db,async tx=>{check();const snap=await tx.get(ref);check();saved=update(snap.exists()?snap.data().value:undefined,now());next=(snap.exists()?snap.data().revision:0)+1;tx.set(ref,{value:JSON.stringify(saved),version:1,revision:next,updatedAt:sdk.serverTimestamp()});});
+   check();if(next>=revision){state=saved;revision=next;emit();}
+ }
  return {
   subscribe(fn){listeners.add(fn);fn({state,ready,error});return()=>listeners.delete(fn);},
-  async setRunning(running){
-   check();if(!ready)throw Error('WAIT FOR CLOUD SYNC');let saved,next;
-   await sdk.runTransaction(db,async tx=>{check();const snap=await tx.get(ref);check();saved=changeTimer(snap.exists()?snap.data().value:undefined,running,now());next=(snap.exists()?snap.data().revision:0)+1;tx.set(ref,{value:JSON.stringify(saved),version:1,revision:next,updatedAt:sdk.serverTimestamp()});});
-   check();if(next>=revision){state=saved;revision=next;emit();}
-  },
+  setRunning(running){return save((value,t)=>changeTimer(value,running,t));},
+  resetToday(){return save((_,t)=>readTimer(undefined,t));},
   dispose(){active=ready=false;stop();listeners.clear();state=readTimer(undefined,now());}
  };
 }

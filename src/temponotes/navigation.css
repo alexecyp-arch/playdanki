@@ -472,6 +472,11 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 .notes-only .brand-meta :is(.current-time,.current-calendar){font-size:11px;letter-spacing:.045em}
 .notes-only .brand-meta .current-time{margin-left:0}
 .brand-meta .current-calendar{flex-basis:auto}
+#notes-navigation .plan-link,#notes-navigation #theme-switcher{grid-area:3/1}
+#notes-navigation #theme-switcher{justify-self:center;align-self:center;margin:0;position:relative;left:calc(var(--utility-icon-size) + var(--utility-menu-gap))}
+#notes-navigation #theme-switcher #background-toggle{width:var(--utility-icon-size);height:var(--utility-icon-size);padding:2px;place-items:center}
+html[data-danki-pictures="off"] #root,html[data-danki-pictures="off"] .auth-gate{--daily-background:none}
+#note-day-timer{user-select:none;-webkit-touch-callout:none}
 @media(min-width:761px) and (hover:hover) and (pointer:fine){
  .notes-only .brand-meta{margin-top:10px}
 }
