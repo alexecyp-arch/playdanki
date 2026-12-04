@@ -2,8 +2,9 @@
   'use strict';
   const routes = new Map([
     ['/tempotasks/', {id: 'notes', title: 'TEMPOTASKS'}],
-    ['/weight-tracker/', {id: 'weight', title: 'W/SL LOGS'}],
+    ['/weight-tracker/', {id: 'weight', title: 'W LOGS'}],
     ['/plans/', {id: 'planner', title: 'PLANS'}],
+    ['/sleep-tracker/', {id: 'sleep', title: 'S LOGS', warm: false}],
   ]);
   const links = '.home-page-links a, #notes-navigation a, header .page-links a';
   const regularClick = event =>
@@ -74,7 +75,7 @@
     if (!uid || document.hidden || warming || navigator.connection?.saveData ||
         /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
     if ([...frames.values()].some(record => !record.loaded)) return;
-    const path = [...routes.keys()].find(candidate => candidate !== hostPath && !frames.has(candidate));
+    const path = [...routes.keys()].find(candidate => routes.get(candidate).warm !== false && candidate !== hostPath && !frames.has(candidate));
     if (!path) return;
     const visit = {uid};
     warming = visit;
@@ -96,7 +97,7 @@
       if (record) showFrame(record, false);
     }
     active = null;
-    document.body.classList.remove('notes-open', 'weight-open', 'planner-open', 'private-route-open');
+    document.body.classList.remove('notes-open', 'weight-open', 'planner-open', 'sleep-open', 'private-route-open');
     if (host?.id === 'notes') window.dispatchEvent(new CustomEvent('temponotes-visibility', {detail: true}));
     if (host?.id === 'planner') window.dispatchEvent(new CustomEvent('danki-planner-host-visibility', {detail: true}));
   }

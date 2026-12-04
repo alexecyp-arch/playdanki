@@ -472,7 +472,7 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 .notes-only .brand-meta :is(.current-time,.current-calendar){font-size:11px;letter-spacing:.045em}
 .notes-only .brand-meta .current-time{margin-left:0}
 .brand-meta .current-calendar{flex-basis:auto}
-#notes-navigation .plan-link,#notes-navigation #theme-switcher{grid-area:3/1}
+#notes-navigation .plan-link,#notes-navigation #theme-switcher{grid-area:4/1}
 #notes-navigation #theme-switcher{justify-self:center;align-self:center;margin:0;position:relative;left:calc(var(--utility-icon-size) + var(--utility-menu-gap))}
 #notes-navigation #theme-switcher #background-toggle{width:var(--utility-icon-size);height:var(--utility-icon-size);padding:2px;place-items:center}
 html[data-danki-pictures="off"] #root,html[data-danki-pictures="off"] .auth-gate{--daily-background:none}
@@ -500,7 +500,7 @@ html[data-danki-theme="charcoal"] .note .expiry.expires-today{color:#fff}
 
 @media(max-width:900px){
  #notes-navigation:not([hidden]) + #root .notes-only .header{
-  padding-top:calc(var(--utility-menu-inset) + 2 * var(--utility-button-height) + var(--utility-icon-size) + 2 * var(--utility-menu-gap) + 12px);
+  padding-top:calc(var(--utility-menu-inset) + 3 * var(--utility-button-height) + var(--utility-icon-size) + 3 * var(--utility-menu-gap) + 12px);
  }
 }
 html[data-danki-theme="charcoal"] .note .expiry{font-size:15px;line-height:20px;letter-spacing:.04em;text-shadow:var(--danki-engraved-text)}
