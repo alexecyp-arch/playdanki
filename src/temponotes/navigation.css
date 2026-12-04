@@ -539,3 +539,9 @@ html body .note.note.selected{
  .notes-only .notes-wrap .note-heading{flex:1 0 auto}
 }
 
+
+.eternal-row>div{align-items:center;flex-wrap:wrap}
+.eternal-row .completion-rate{font-size:11px;text-transform:none;font-variant-numeric:tabular-nums}
+@media(min-width:761px){
+ .composer-top #eternal-panel{position:fixed;left:50%;right:auto;transform:translateX(-50%);bottom:110px;width:min(720px,calc(100vw - 32px))}
+}

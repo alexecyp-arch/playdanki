@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';import vm from 'node:vm';
 const source=(await fs.readFile(new URL('../src/temponotes/private-page-navigation.js',import.meta.url),'utf8')).replace('export function','function')+'\ninitStandaloneNavigation();';
 class Element extends EventTarget{hidden=false;removed=false;contentWindow={postMessage(){},focus(){}};focus(){}remove(){this.removed=true;}}
 for(const view of ['notes','timebox']){
- const win=new EventTarget(),link=new Element(),frames=[],hostPath=view==='notes'?'/temponotes/':'/timebox/',peer=view==='notes'?'timebox':'notes',peerPath=view==='notes'?'/timebox/':'/temponotes/';
+ const win=new EventTarget(),link=new Element(),frames=[],hostPath=view==='notes'?'/tempotasks/':'/timebox/',peer=view==='notes'?'timebox':'notes',peerPath=view==='notes'?'/timebox/':'/tempotasks/';
  const location={origin:'https://playdanki.com',pathname:hostPath,assign:p=>location.assigned=p};const setUrl=p=>{location.pathname=p;};const history={pushState:(s,t,p)=>setUrl(p),replaceState:(s,t,p)=>setUrl(p)};
  const document={title:'',querySelector:()=>link,createElement:()=>new Element(),head:{append(){}},body:{append:f=>frames.push(f)}};
  new vm.Script(source).runInContext(vm.createContext({window:win,parent:win,document,location,history,CustomEvent}));

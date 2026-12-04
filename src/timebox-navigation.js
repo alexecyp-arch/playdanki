@@ -25,7 +25,7 @@ window.addEventListener('message',event=>{
  if(shown){history.replaceState(null,'',returnUrl);display(false);}
 });
 window.addEventListener('danki-view-opening',event=>{if(event.detail==='timebox')return;shown=false;document.body.classList.remove('timebox-open');visibility();});
-window.addEventListener('popstate',()=>{if(location.pathname.startsWith('/weight-tracker/')||location.pathname.startsWith('/data-atlas/')||location.pathname.startsWith('/temponotes/'))return;const open=location.pathname==='/timebox/';if(open)prepare();display(open);});
+window.addEventListener('popstate',()=>{if(location.pathname.startsWith('/weight-tracker/')||location.pathname.startsWith('/data-atlas/')||location.pathname.startsWith('/tempotasks/'))return;const open=location.pathname==='/timebox/';if(open)prepare();display(open);});
 // A restored document must revalidate its owner before displaying any note memory.
 window.addEventListener('pagehide',()=>{frame?.remove();frame=null;});
 window.addEventListener('pageshow',event=>{if(event.persisted){location.reload();}});

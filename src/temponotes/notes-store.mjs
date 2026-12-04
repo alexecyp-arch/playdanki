@@ -1,5 +1,5 @@
 import {endOfDay,dayDeadline,nextDay,orderKey,validOrder} from './daily-notes.mjs';
-import {validSchedule,localDay,occurrences,noteColors} from './eternal.mjs';
+import {validSchedule,localDay,occurrences,noteColors,completionHistory,completionRate} from './eternal.mjs';
 import {createDayOrder,mergeNoteOrder} from './note-order.mjs';
 // Private, account-scoped adapter for the original Temponote interface.
 export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
@@ -14,6 +14,16 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
   const readColors=s=>{try{const v=JSON.parse(s.data().value);return Object.fromEntries(Object.entries(v).filter(([id,c])=>validId(id)&&Object.hasOwn(noteColors,c)));}catch{return {};}};
   const stopColors=onSnapshot(colorRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)colors=readColors(s);},()=>{});
   const firstColors=getDoc(colorRef).then(s=>{check();colors=readColors(s);});
+  const historyRef=doc(db,'users',uid,'progress','eternal-task-completion');
+  const readHistory=s=>s.exists()?JSON.parse(s.data().value):{};
+  let histories={};
+  const stopHistory=onSnapshot(historyRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)histories=readHistory(s);},()=>{});
+  const firstHistory=getDoc(historyRef).then(s=>{check();histories=readHistory(s);});
+  function saveHistory(tx,snapshot,id,record){
+    const value=readHistory(snapshot);
+    if(record)value[id]=record;else delete value[id];
+    tx.set(historyRef,{value:JSON.stringify(value),version:1,revision:(snapshot.exists()?snapshot.data().revision:0)+1,updatedAt:serverTimestamp()});
+  }
   const orderRef=doc(db,'users',uid,'progress','note-order');
   const readOrder=s=>{
     try{
@@ -50,9 +60,9 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
     if(disposed||auth.currentUser?.uid!==uid)return;eternal=new Map(snapshot.docs.map(d=>[d.id,{id:d.id,...d.data()}]));eternalError=null;if(snapshot.metadata?.fromCache!==true)eternalResolve();
   },error=>{eternalError=error;eternalReject(error);});
   let abortReject;const aborted=new Promise((resolve,reject)=>{abortReject=reject;});
-  const cancel=()=>{disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();notes.clear();eternal.clear();abortReject(Error('Account changed.'));};
+  const cancel=()=>{disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();notes.clear();eternal.clear();abortReject(Error('Account changed.'));};
   signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
-  try{await Promise.race([Promise.all([first,firstEternal,syncClock,firstAdjustments,firstOrder,firstColors]),aborted]);check();}catch(error){stop();stopEternal();stopAdjustments();stopOrder();stopColors();signal?.removeEventListener('abort',cancel);throw error;}
+  try{await Promise.race([Promise.all([first,firstEternal,syncClock,firstAdjustments,firstOrder,firstColors,firstHistory]),aborted]);check();}catch(error){stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);throw error;}
   const cleaning=new Set();
   async function request(url,options={}){
     try{
@@ -60,7 +70,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
       const method=options.method||'GET',t=time();
       const route=new URL(url,'https://playdanki.com');
       if(route.pathname==='/api/note-order'){
-        const {ids}=JSON.parse(options.body||'{}');if(method!=='POST'||!validOrder(ids))throw Error('Invalid note order.');
+        const {ids}=JSON.parse(options.body||'{}');if(method!=='POST'||!validOrder(ids))throw Error('Invalid task order.');
         const midnight=endOfDay(t),existingRecurring=new Set([...eternal.keys()].map(id=>'eternal:'+id));
         const recurringToday=occurrences([...eternal.values()],t,adjustments);
         const oneDayRecurring=new Set(recurringToday.filter(note=>note.expiresAt<=midnight).map(note=>orderKey(note.id)));
@@ -76,26 +86,42 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
       if(route.pathname!=='/api/notes'&&route.pathname!=='/api/eternal')throw Error('Invalid request.');
       if(route.pathname==='/api/eternal'){
         if(method==='DELETE'){
-          const id=route.searchParams.get('id');if(!validId(id))throw Error('Invalid note.');
-          await deleteDoc(permanent(id));check();eternal.delete(id);return Response.json({ok:true});
+          const id=route.searchParams.get('id');if(!validId(id))throw Error('Invalid task.');
+          await runTransaction(db,async tx=>{
+            check();const history=await tx.get(historyRef);check();
+            tx.delete(permanent(id));
+            if(readHistory(history)[id])saveHistory(tx,history,id,null);
+          });check();eternal.delete(id);return Response.json({ok:true});
         }
-        const {id,body,days,dismiss,occurrenceId,color}=JSON.parse(options.body||'{}');
-        if(!validId(id))throw Error('Invalid note.');
+        const {id,body,days,dismiss,occurrenceId,completedOn,color}=JSON.parse(options.body||'{}');
+        if(!validId(id))throw Error('Invalid task.');
         if(method==='PATCH'&&days===1){
-          const expected='eternal:'+id+':';if(typeof occurrenceId!=='string'||!occurrenceId.startsWith(expected))throw Error('Invalid note.');
-          const saved=await runTransaction(db,async tx=>{check();const schedule=await tx.get(permanent(id)),state=await tx.get(adjustmentsRef);check();if(!schedule.exists())throw Error('This note was removed.');const times=readAdjustments(state),note=occurrences([{id,...schedule.data()}],time(),times).find(n=>n.id===occurrenceId);if(!note)throw Error('This note has expired.');const expiresAt=nextDay(note.expiresAt);if(expiresAt>time()+31536000000)throw Error('Maximum duration is one year.');const value=Object.fromEntries(Object.entries(times).filter(([key,until])=>key.slice(-10)>=localDay(new Date(time()))||until>time()));value[occurrenceId]=expiresAt;tx.set(adjustmentsRef,{value:JSON.stringify(value),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});return {value,expiresAt};});check();adjustments=saved.value;return Response.json({id:occurrenceId,expiresAt:saved.expiresAt,serverNow:time()});
+          const expected='eternal:'+id+':';if(typeof occurrenceId!=='string'||!occurrenceId.startsWith(expected))throw Error('Invalid task.');
+          const saved=await runTransaction(db,async tx=>{check();const schedule=await tx.get(permanent(id)),state=await tx.get(adjustmentsRef);check();if(!schedule.exists())throw Error('This task was removed.');const times=readAdjustments(state),note=occurrences([{id,...schedule.data()}],time(),times).find(n=>n.id===occurrenceId);if(!note)throw Error('This task has expired.');const expiresAt=nextDay(note.expiresAt);if(expiresAt>time()+31536000000)throw Error('Maximum duration is one year.');const value=Object.fromEntries(Object.entries(times).filter(([key,until])=>key.slice(-10)>=localDay(new Date(time()))||until>time()));value[occurrenceId]=expiresAt;tx.set(adjustmentsRef,{value:JSON.stringify(value),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});return {value,expiresAt};});check();adjustments=saved.value;return Response.json({id:occurrenceId,expiresAt:saved.expiresAt,serverNow:time()});
         }
         if(method==='PATCH'&&dismiss===true){
-          const dismissedOn=localDay(new Date(time()));
-          await runTransaction(db,async tx=>{check();const r=permanent(id),s=await tx.get(r),state=await tx.get(adjustmentsRef);check();if(!s.exists())throw Error('This note was removed.');const times=readAdjustments(state);for(const key of Object.keys(times))if(key.startsWith('eternal:'+id+':')&&times[key]>time())times[key]=0;tx.update(r,{dismissedOn});tx.set(adjustmentsRef,{value:JSON.stringify(times),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});adjustments=times;});
+          const dismissedOn=localDay(new Date(t));
+          if(completedOn&&completedOn!==dismissedOn)throw Error('The day changed. Refresh and try again.');
+          await runTransaction(db,async tx=>{
+            check();const r=permanent(id),s=await tx.get(r),state=await tx.get(adjustmentsRef),history=await tx.get(historyRef);
+            check();if(!s.exists())throw Error('This task was removed.');
+            const task={id,...s.data()},times=readAdjustments(state);
+            if(task.dismissedOn===dismissedOn)return;
+            if(!occurrences([task],t,times).some(n=>!occurrenceId||n.id===occurrenceId))throw Error('This task is no longer due.');
+            saveHistory(tx,history,id,completionHistory(task,readHistory(history)[id],t,true));
+            for(const key of Object.keys(times))if(key.startsWith('eternal:'+id+':')&&times[key]>time())times[key]=0;tx.update(r,{dismissedOn});tx.set(adjustmentsRef,{value:JSON.stringify(times),version:1,revision:(state.exists()?state.data().revision:0)+1,updatedAt:serverTimestamp()});adjustments=times;});
           check();const old=eternal.get(id);if(old)eternal.set(id,{...old,dismissedOn});return Response.json({ok:true});
         }
-        if(!['POST','PATCH'].includes(method)||!validSchedule(body,days)||(color!==undefined&&!Object.hasOwn(noteColors,color)))throw Error('Invalid note or weekdays.');
+        if(!['POST','PATCH'].includes(method)||!validSchedule(body,days)||(color!==undefined&&!Object.hasOwn(noteColors,color)))throw Error('Invalid task or weekdays.');
         const saved=await runTransaction(db,async tx=>{
           check();const r=permanent(id),s=await tx.get(r),colorState=await tx.get(colorRef);check();
           if(method==='POST'&&s.exists())return {id,...s.data()};
-          if(method==='PATCH'&&!s.exists())throw Error('This note was removed.');
-          const value=s.exists()?{...s.data(),body:body.trim(),days:[...days].sort(),dismissedOn:''}:{body:body.trim(),days:[...days].sort(),createdAt:time(),dismissedOn:''};
+          if(method==='PATCH'&&!s.exists())throw Error('This task was removed.');
+          if(s.exists()&&s.data().days.join(',')!==[...days].sort().join(',')){
+            const history=await tx.get(historyRef);check();
+            saveHistory(tx,history,id,completionHistory(s.data(),readHistory(history)[id],t,false));
+          }
+          const value=s.exists()?{...s.data(),body:body.trim(),days:[...days].sort()}:{body:body.trim(),days:[...days].sort(),createdAt:time(),dismissedOn:''};
           tx.set(r,value);if(color!==undefined){const nextColors=readColors(colorState);nextColors[id]=color;tx.set(colorRef,{value:JSON.stringify(nextColors),version:1,revision:(colorState.exists()?colorState.data().revision:0)+1,updatedAt:serverTimestamp()});}return {id,...value};
         });check();if(color!==undefined)colors={...colors,[id]:color};eternal.set(id,saved);return Response.json({ok:true});
       }
@@ -110,19 +136,19 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
             .catch(()=>{}).finally(()=>cleaning.delete(n.id));
         }
         notes=new Map([...notes].map(([id,n])=>[id,n.expiresAt>t?{...n,expiresAt:n.daily===true?n.expiresAt:dayDeadline(n.expiresAt),daily:true}:n]));
-        return Response.json({noteOrder:noteOrder.ids,dayOrder:noteOrder.dayOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown'})),eternalAdjustments:adjustments,serverNow:t});
+        return Response.json({noteOrder:noteOrder.ids,dayOrder:noteOrder.dayOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown',rate:completionRate(n,histories[n.id],t)})),eternalAdjustments:adjustments,serverNow:t});
       }
       if(method==='DELETE'){
         const id=new URL(url,'https://playdanki.com').searchParams.get('id');
-        if(!id||!validId(id))throw Error('Invalid note.');
+        if(!id||!validId(id))throw Error('Invalid task.');
         await deleteDoc(reference(id));check();notes.delete(id);
         return Response.json({ok:true});
       }
       const data=JSON.parse(options.body||'{}'),{id,days}=data;
-      if(!validId(id))throw Error('Invalid note.');
+      if(!validId(id))throw Error('Invalid task.');
       if(method==='POST'){
         const body=typeof data.body==='string'?data.body.trim():'';
-        if(!body||body.length>10000)throw Error('Invalid note.');
+        if(!body||body.length>10000)throw Error('Invalid task.');
         const saved=await runTransaction(db,async tx=>{
           check();const r=reference(id),s=await tx.get(r);check();
           if(s.exists())return {id,...s.data()};
@@ -135,7 +161,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
         if(days!==1)throw Error('Invalid day adjustment.');
         const saved=await runTransaction(db,async tx=>{
           check();const r=reference(id),s=await tx.get(r);check();
-          if(!s.exists()||s.data().expiresAt<=time())throw Error('This note has expired.');
+          if(!s.exists()||s.data().expiresAt<=time())throw Error('This task has expired.');
           const note=s.data(),expiresAt=nextDay(note.expiresAt);
           if(expiresAt>time()+31536000000)throw Error('Maximum duration is one year.');
           tx.update(r,{expiresAt});return {id,...note,expiresAt};
@@ -144,8 +170,8 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
         return Response.json({id,expiresAt:saved.expiresAt,serverNow:time()});
       }
       throw Error('Invalid request.');
-    }catch(error){return Response.json({error:error.message||'Could not sync notes.'},{status:400});}
+    }catch(error){return Response.json({error:error.message||'Could not sync tasks.'},{status:400});}
   }
-  return {request,dispose(){disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();signal?.removeEventListener('abort',cancel);notes.clear();eternal.clear();}};
+  return {request,dispose(){disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);notes.clear();eternal.clear();}};
 }
 function validId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);}

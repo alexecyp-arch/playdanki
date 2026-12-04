@@ -23,7 +23,7 @@ button.disabled=false;
 button.addEventListener('click',async()=>{button.disabled=true;try{await signInWithPopup(auth,new GoogleAuthProvider());}catch(error){status.textContent='Could not sign in. Please try again.';button.hidden=false;}finally{button.disabled=false;}});
 onAuthStateChanged(auth,async user=>{
   clear();const current=generation;loading=new AbortController();
-  button.hidden=!!user;status.textContent=user?'':'Sign in to use your private notes.';status.hidden=!!user;
+  button.hidden=!!user;status.textContent=user?'':'Sign in to use your private tasks.';status.hidden=!!user;
   window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user){gate.hidden=false;navigation.hidden=false;return;}
   try{
     const pending=createNotesStore({auth,db,sdk,uid:user.uid,signal:loading.signal});
@@ -35,5 +35,5 @@ onAuthStateChanged(auth,async user=>{
     timerStore=createDayTimerStore({auth,db,sdk,uid:user.uid});
     stopTimer=mountDayTimer(timerStore);
     navigation.hidden=false;
-  }catch(error){if(current!==generation)return;stopTimer();timerStore?.dispose();unmount();lockedStore?.dispose();lockedStore=null;dispose();dispose=()=>{};gate.hidden=false;navigation.hidden=false;status.hidden=false;status.textContent='Could not load your notes. Refresh to try again.';}
+  }catch(error){if(current!==generation)return;stopTimer();timerStore?.dispose();unmount();lockedStore?.dispose();lockedStore=null;dispose();dispose=()=>{};gate.hidden=false;navigation.hidden=false;status.hidden=false;status.textContent='Could not load your tasks. Refresh to try again.';}
 });

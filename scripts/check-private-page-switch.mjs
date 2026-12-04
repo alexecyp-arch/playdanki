@@ -18,7 +18,7 @@ function host(initial='/#german'){
   remove(){this.removed=true;}
  }
  const isGame=location.pathname==='/';
- document.title=isGame?'German Words':'Temponote';
+ document.title=isGame?'German Words':'TEMPOTASKS';
  document.querySelector=()=>isGame?{}:null;
  document.createElement=type=>type==='iframe'?new Frame():{};
  document.head={append(){}};
@@ -65,7 +65,7 @@ assert.equal(goals.id,'private-planner-frame');
 goals.dispatchEvent(new Event('load'));idle(game);
 assert.equal(game.created.length,3);
 assert.equal(game.click('/plans/',{ctrlKey:true}),false);
-assert(game.click('/temponotes/'));
+assert(game.click('/tempotasks/'));
 game.message(weight,'/plans/');
 game.message(notes,'/plans/','https://elsewhere.invalid');
 assert(goals.hidden,'Reject hidden frames and other origins');
@@ -86,15 +86,15 @@ game.clear();
 assert(game.created.every(frame=>frame.removed));
 assert.equal(game.location.pathname,'/');
 game.auth('second');
-game.message(goals,'/temponotes/');
+game.message(goals,'/tempotasks/');
 idle(game);
 assert(game.created.at(-1).hidden);
 
-const direct=host('/temponotes/?test');
+const direct=host('/tempotasks/?test');
 direct.auth('owner');idle(direct);
 assert.equal(direct.created[0].id,'private-weight-frame','Direct notes warm their peer routes, not another copy of notes');
 assert(direct.click('/plans/'));
-direct.message(direct.created.at(-1),'/temponotes/');
+direct.message(direct.created.at(-1),'/tempotasks/');
 assert.equal(direct.location.search,'?test');
 assert(direct.created.every(frame=>frame.hidden));
 assert.equal(direct.click('/'),false,'Standalone host still has a direct DANKI link');

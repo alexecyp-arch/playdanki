@@ -41,7 +41,7 @@ function noteWoodTexture(id){
 // The original Temponote layout, rendered with browser APIs instead of React.
 export function mount(root,request,{visible=true,locked}={}){
  const confirmController=new AbortController();
- root.innerHTML=`<div class="temponote-workspace notes-only"><main class="app"><header class="header"><div class="brand"><div class="brand-title"><span class="brand-icon" aria-hidden="true">◷</span><h1>TEMPONOTE</h1></div><time class="current-date"></time><div class="brand-meta"><time class="current-time" aria-label="Current time"></time><span class="current-calendar" aria-label="Weekday, month and season"></span></div></div></header><section class="notes-area" id="note-list" aria-label="Your notes"><div class="notes-wrap"><ol></ol></div></section><footer class="composer"><div class="composer-wrap"><div class="composer-top"></div><form><label class="sr-only" for="note">Write a note</label><textarea id="note" maxlength="10000" placeholder="Write a note…" rows="2"></textarea><button class="send" type="submit" disabled aria-label="Send note"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v15"/></svg></button></form><p class="order-status" role="status" aria-live="polite" hidden></p><p class="error" role="alert" hidden></p></div></footer></main></div>`;
+ root.innerHTML=`<div class="temponote-workspace notes-only"><main class="app"><header class="header"><div class="brand"><div class="brand-title"><span class="brand-icon" aria-hidden="true">◷</span><h1>TEMPOTASKS</h1></div><time class="current-date"></time><div class="brand-meta"><time class="current-time" aria-label="Current time"></time><span class="current-calendar" aria-label="Weekday, month and season"></span></div></div></header><section class="notes-area" id="note-list" aria-label="Your tasks"><div class="notes-wrap"><ol></ol></div></section><footer class="composer"><div class="composer-wrap"><div class="composer-top"></div><form><label class="sr-only" for="note">Write a task</label><textarea id="note" maxlength="10000" placeholder="Write a task…" rows="2"></textarea><button class="send" type="submit" disabled aria-label="Send task"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v15"/></svg></button></form><p class="order-status" role="status" aria-live="polite" hidden></p><p class="error" role="alert" hidden></p></div></footer></main></div>`;
  const $=s=>root.querySelector(s),input=$('textarea'),list=$('ol'),error=$('.error'),sendButton=$('.send'),sendIcon=sendButton.innerHTML,nodes=new Map(),extending=new Set(),deleting=new Set(),deleteAnimations=new Set();
  let notes=[],schedules=[],adjustments={},order=[],orderUntil=0,chosen=[],orderBase=[],orderTimer,savingOrder=false,busy=false,draft=null,offset=0,disposed=false,lastSync=0,loaded=false;
  let dayOrder=null,orderDraft=null;
@@ -78,13 +78,13 @@ export function mount(root,request,{visible=true,locked}={}){
    calendar.textContent=calendarLabel(date);
   }
   orderButton.disabled=!!orderUntil||savingOrder;
-  orderStatus.hidden=!orderUntil&&!savingOrder;orderStatus.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK NOTES IN ORDER':savingOrder?'SAVING ORDER…':'';
+  orderStatus.hidden=!orderUntil&&!savingOrder;orderStatus.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK TASKS IN ORDER':savingOrder?'SAVING ORDER…':'';
   if(deleteAnimations.size)return;
   const active=activeNotes(t),ids=new Set(active.map(n=>n.id));
   nextExpiry=active.reduce((soonest,n)=>Math.min(soonest,n.expiresAt),Infinity);
   for(const [id,li]of nodes)if(!ids.has(id)&&!deleting.has(id)){li.remove();nodes.delete(id);}
   active.forEach((n,i)=>{
-   let li=nodes.get(n.id);if(!li){li=document.createElement('li');li.dataset.id=n.id;li.innerHTML=`<article class="note"><div class="note-heading"><div class="note-body"><p></p></div></div><div class="note-footer"><span class="expiry"></span><div class="note-time-buttons" role="group"><button data-day="1">+DAY</button></div><button class="delete" title="Delete note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div></article>`;li.style.setProperty('--note-wood',noteWoodTexture(n.eternalId||n.id));nodes.set(n.id,li);}
+   let li=nodes.get(n.id);if(!li){li=document.createElement('li');li.dataset.id=n.id;li.innerHTML=`<article class="note"><div class="note-heading"><div class="note-body"><p></p></div></div><div class="note-footer"><span class="expiry"></span><div class="note-time-buttons" role="group"><button data-day="1">+DAY</button></div><button class="delete" title="${n.eternalId?'Completed':'Delete task'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div></article>`;li.style.setProperty('--note-wood',noteWoodTexture(n.eternalId||n.id));nodes.set(n.id,li);}
    const ordering=!!orderUntil,selected=ordering&&chosen.includes(orderKey(n.id)),disabled=extending.has(n.id)||ordering||savingOrder;
    const woodColor=n.color||'brown',prior=cardStates.get(li);
    if(list.children[i]!==li)list.insertBefore(li,list.children[i]||null);
@@ -98,7 +98,7 @@ export function mount(root,request,{visible=true,locked}={}){
     body.tabIndex=ordering?0:-1;
     if(ordering){body.setAttribute('role','button');body.setAttribute('aria-pressed',String(selected));}
     else{body.removeAttribute('role');body.removeAttribute('aria-pressed');}
-    body.setAttribute('aria-label',(ordering?'Choose order for note: ':'Note: ')+n.body);
+    body.setAttribute('aria-label',(ordering?'Choose order for task: ':'Task: ')+n.body);
     if(prior?.text!==n.body)body.firstElementChild.textContent=n.body;
    }
    if(prior?.woodColor!==woodColor){
@@ -110,8 +110,8 @@ export function mount(root,request,{visible=true,locked}={}){
     expiry.title='Expires '+new Date(n.expiresAt).toLocaleString();
    }
    if(prior?.index!==i){
-    li.querySelector('[role=group]').setAttribute('aria-label','Note actions '+(i+1));
-    li.querySelector('.delete').setAttribute('aria-label','Delete note '+(i+1));
+    li.querySelector('[role=group]').setAttribute('aria-label','Task actions '+(i+1));
+    li.querySelector('.delete').setAttribute('aria-label',(n.eternalId?'Completed':'Delete task')+' '+(i+1));
    }
    if(prior?.disabled!==disabled)for(const button of li.querySelectorAll('button'))button.disabled=disabled;
    cardStates.set(li,{day,text:n.body,ordering,selected,disabled,woodColor,roman,expiresAt:n.expiresAt,index:i});
@@ -135,14 +135,14 @@ export function mount(root,request,{visible=true,locked}={}){
   savingOrder=true;render();$('#note-list').scrollTo({top:0,behavior:'instant'});
   try{
    const r=await request('/api/note-order',{method:'POST',body:JSON.stringify({ids:next})});
-   if(!r.ok)throw Error('Could not save note order. Press ORDER to retry.');
+   if(!r.ok)throw Error('Could not save task order. Press ORDER to retry.');
    const saved=await r.json();
    order=saved.ids;dayOrder=saved.dayOrder;
   }catch(e){dayOrder=previous;showError(e.message);}
   finally{savingOrder=false;render();}
  }
- async function load(){const start=Date.now();try{const r=await request('/api/notes',{cache:'no-store'});if(!r.ok)throw Error('Could not sync notes. Please refresh or sign in again.');const data=await r.json();if(disposed||start<lastSync)return;lastSync=start;offset=data.serverNow-Date.now();notes=data.notes;schedules=data.eternalNotes||[];adjustments=data.eternalAdjustments||{};if(!orderUntil&&!savingOrder){order=data.noteOrder||[];dayOrder=data.dayOrder??null;}const firstLoad=!loaded;loaded=true;eternal.render();render(firstLoad);showError();}catch(e){showError(e.message);}}
- async function send(){if(busy||!input.value.trim())return;busy=true;showError();controls();try{draft??=crypto.randomUUID();const r=await request('/api/notes',{method:'POST',body:JSON.stringify({body:input.value,id:draft})});if(!r.ok)throw Error('Could not save. Your note is still here. Try again.');if(disposed)return;input.value='';draft=null;lastSync=Date.now();await load();$('#note-list').scrollTo({top:0,behavior:'smooth'});input.disabled=false;input.focus();}catch(e){showError(e.message);}finally{busy=false;if(!disposed){controls();render();}}}
+ async function load(){const start=Date.now();try{const r=await request('/api/notes',{cache:'no-store'});if(!r.ok)throw Error('Could not sync tasks. Please refresh or sign in again.');const data=await r.json();if(disposed||start<lastSync)return;lastSync=start;offset=data.serverNow-Date.now();notes=data.notes;schedules=data.eternalNotes||[];adjustments=data.eternalAdjustments||{};if(!orderUntil&&!savingOrder){order=data.noteOrder||[];dayOrder=data.dayOrder??null;}const firstLoad=!loaded;loaded=true;eternal.render();render(firstLoad);showError();}catch(e){showError(e.message);}}
+ async function send(){if(busy||!input.value.trim())return;busy=true;showError();controls();try{draft??=crypto.randomUUID();const r=await request('/api/notes',{method:'POST',body:JSON.stringify({body:input.value,id:draft})});if(!r.ok)throw Error('Could not save. Your task is still here. Try again.');if(disposed)return;input.value='';draft=null;lastSync=Date.now();await load();$('#note-list').scrollTo({top:0,behavior:'smooth'});input.disabled=false;input.focus();}catch(e){showError(e.message);}finally{busy=false;if(!disposed){controls();render();}}}
  async function foldDeletedNote(li){
   if(!li.animate)return;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,height=li.getBoundingClientRect().height;
@@ -157,7 +157,7 @@ export function mount(root,request,{visible=true,locked}={}){
   deleteAnimations.add(animation);try{await animation.finished;}catch{}finally{deleteAnimations.delete(animation);}
  }
 
- async function act(event){const button=event.target.closest('button'),li=button?.closest('li');if(!li)return;if(button.classList.contains('order-notes'))return beginOrder();const id=li.dataset.id;if(extending.has(id)||orderUntil||savingOrder)return;const extra=button.dataset.day==='1',scheduled=occurrences(schedules,Date.now()+offset,adjustments).find(n=>n.id===id);if(!button.classList.contains('delete')&&!extra)return;if(!extra&&!await confirmDelete(scheduled?'REMOVE THIS ETERNAL NOTE FOR TODAY?':'DELETE THIS NOTE?',confirmController.signal))return;if(disposed)return;if(!extra)deleting.add(id);extending.add(id);render();try{const r=await request(scheduled?'/api/eternal':extra?'/api/notes':'/api/notes?id='+encodeURIComponent(id),scheduled?{method:'PATCH',body:JSON.stringify(extra?{id:scheduled.eternalId,occurrenceId:id,days:1}:{id:scheduled.eternalId,dismiss:true})}:extra?{method:'PATCH',body:JSON.stringify({id,days:1})}:{method:'DELETE'});const result=await r.json();if(!r.ok)throw Error(result.error||'Could not save. Try again.');if(disposed)return;if(!extra)await foldDeletedNote(li);if(disposed)return;lastSync=Date.now();if(scheduled)await load();else if(extra){offset=result.serverNow-Date.now();notes=notes.map(n=>n.id===id?{...n,expiresAt:result.expiresAt}:n);}else notes=notes.filter(n=>n.id!==id);showError();}catch(e){showError(e.message);}finally{deleting.delete(id);extending.delete(id);if(!disposed)render();}}
+ async function act(event){const button=event.target.closest('button'),li=button?.closest('li');if(!li)return;if(button.classList.contains('order-notes'))return beginOrder();const id=li.dataset.id;if(extending.has(id)||orderUntil||savingOrder)return;const extra=button.dataset.day==='1',scheduled=occurrences(schedules,Date.now()+offset,adjustments).find(n=>n.id===id);if(!button.classList.contains('delete')&&!extra)return;if(!extra&&!await confirmDelete(scheduled?'MARK THIS TASK AS COMPLETED?':'DELETE THIS TASK?',confirmController.signal,scheduled?'Complete':'Delete'))return;if(disposed)return;if(!extra)deleting.add(id);extending.add(id);render();try{const r=await request(scheduled?'/api/eternal':extra?'/api/notes':'/api/notes?id='+encodeURIComponent(id),scheduled?{method:'PATCH',body:JSON.stringify(extra?{id:scheduled.eternalId,occurrenceId:id,days:1}:{id:scheduled.eternalId,dismiss:true,occurrenceId:id,completedOn:localDay(new Date(Date.now()+offset))})}:extra?{method:'PATCH',body:JSON.stringify({id,days:1})}:{method:'DELETE'});const result=await r.json();if(!r.ok)throw Error(result.error||'Could not save. Try again.');if(disposed)return;if(!extra)await foldDeletedNote(li);if(disposed)return;lastSync=Date.now();if(scheduled)await load();else if(extra){offset=result.serverNow-Date.now();notes=notes.map(n=>n.id===id?{...n,expiresAt:result.expiresAt}:n);}else notes=notes.filter(n=>n.id!==id);showError();}catch(e){showError(e.message);}finally{deleting.delete(id);extending.delete(id);if(!disposed)render();}}
  input.addEventListener('input',()=>{draft=null;controls();});input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}});$('.composer-wrap>form').addEventListener('submit',e=>{e.preventDefault();send();});list.addEventListener('click',act);
  list.addEventListener('click',selectNote);list.addEventListener('keydown',selectNote);
  let refreshPending=false;const refresh=()=>{if(visible&&!document.hidden&&!refreshPending){refreshPending=true;load().finally(()=>{refreshPending=false;});}},visibility=event=>{visible=event.detail;if(visible){render();refresh();}};document.addEventListener('visibilitychange',refresh);window.addEventListener('focus',refresh);window.addEventListener('temponotes-visibility',visibility);const sync=setInterval(refresh,10000),clock=setInterval(tick,1000);render();load();

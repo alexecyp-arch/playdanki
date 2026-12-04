@@ -4,6 +4,42 @@ export const noteColors=Object.freeze({
  'olive-wood':'#8b8e57'
 });
 export const weekdays=['SUN','MON','TUE','WED','THU','FRI','SAT'];
+// Earlier versions kept only the last dismissal. Unknown past days are not misses.
+const trackingStart='2026-12-04';
+function localDateOffset(now,offset){
+ const date=new Date(now);
+ return new Date(date.getFullYear(),date.getMonth(),date.getDate()+offset);
+}
+function dayMark(task,history,date){
+ const key=localDay(date);
+ if(key<trackingStart||key<localDay(new Date(task.createdAt)))return '-';
+ if(task.dismissedOn===key)return '1';
+ if(history){
+  const daysBack=(Date.parse(history.end)-Date.parse(key))/86400000;
+  const index=history.marks.length-1-daysBack;
+  if(index>=0&&index<history.marks.length)return history.marks[index];
+ }
+ return task.days.includes(date.getDay())?'0':'-';
+}
+export function completionHistory(task,history,now,completed){
+ // Freeze past dates under the schedule that actually applied to them.
+ // Today stays editable until completed.
+ const last=completed||dayMark(task,history,new Date(now))==='1'?0:-1;
+ let marks='';
+ for(let offset=last-29;offset<=last;offset++){
+  marks+=offset===0?'1':dayMark(task,history,localDateOffset(now,offset));
+ }
+ return {end:localDay(localDateOffset(now,last)),marks};
+}
+export function completionRate(task,history,now){
+ let finished=0,missed=0;
+ for(let offset=-29;offset<=0;offset++){
+  const mark=dayMark(task,history,localDateOffset(now,offset));
+  if(mark==='1')finished++;
+  else if(mark==='0'&&offset<0)missed++;
+ }
+ return finished+missed?Math.round(100*finished/(finished+missed)):null;
+}
 export function localDay(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
 export function occurrences(schedules,now,adjustments={}){
  const date=new Date(now),day=localDay(date),createdAt=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime(),expiresAt=new Date(date.getFullYear(),date.getMonth(),date.getDate()+1).getTime();
