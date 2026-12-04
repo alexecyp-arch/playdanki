@@ -1,14 +1,14 @@
 import {readTimer,timerElapsed} from './day-timer.mjs';
 export function mountDayTimer(store){
- const button=document.createElement('button');button.id='note-day-timer';button.type='button';button.disabled=true;button.innerHTML='<span class="timer-hours">0 HOURS</span><span class="timer-minutes">0 MINUTES</span>';
- const hours=button.querySelector('.timer-hours'),minutes=button.querySelector('.timer-minutes');
+ const button=document.createElement('button');button.id='note-day-timer';button.type='button';button.disabled=true;button.innerHTML='<span class="timer-hours">0 HOURS</span><span class="timer-minutes">0 MINUTES</span><span class="timer-seconds">00</span>';
+ const hours=button.querySelector('.timer-hours'),minutes=button.querySelector('.timer-minutes'),seconds=button.querySelector('.timer-seconds');
  document.body.append(button);document.body.classList.add('has-note-day-timer');
  let state=readTimer(),ready=false,busy=false,disposed=false,error='';
  function render(){
   if(disposed)return;const current=readTimer(state),running=current.started!==null;
-  const total=Math.floor(timerElapsed(current)/60000),h=Math.floor(total/60),m=total%60;
-  hours.textContent=h+' '+(h===1?'HOUR':'HOURS');minutes.textContent=m+' '+(m===1?'MINUTE':'MINUTES');button.setAttribute('aria-pressed',String(running));
-  button.setAttribute('aria-label',(running?'Pause':'Start')+" today's timer, "+hours.textContent+', '+minutes.textContent+'. Hold for 2 seconds to reset.');
+  const total=Math.floor(timerElapsed(current)/1000),h=Math.floor(total/3600),m=Math.floor(total/60)%60,s=total%60;
+  hours.textContent=h+' '+(h===1?'HOUR':'HOURS');minutes.textContent=m+' '+(m===1?'MINUTE':'MINUTES');seconds.textContent=String(s).padStart(2,'0');button.setAttribute('aria-pressed',String(running));
+  button.setAttribute('aria-label',(running?'Pause':'Start')+" today's timer, "+hours.textContent+', '+minutes.textContent+', '+s+(s===1?' second':' seconds')+'. Hold for 2 seconds to reset.');
   button.title=error||((running?'Pause':'Start')+" timer · Hold 2 seconds to reset today");button.disabled=!ready||busy||!navigator.onLine;
  }
  const stop=store.subscribe(next=>{state=next.state;ready=next.ready;error=next.error;render();});

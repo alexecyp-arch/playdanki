@@ -477,6 +477,7 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 #notes-navigation #theme-switcher #background-toggle{width:var(--utility-icon-size);height:var(--utility-icon-size);padding:2px;place-items:center}
 html[data-danki-pictures="off"] #root,html[data-danki-pictures="off"] .auth-gate{--daily-background:none}
 #note-day-timer{user-select:none;-webkit-touch-callout:none}
+#note-day-timer .timer-seconds{font-size:.75em;line-height:1}
 @media(min-width:761px) and (hover:hover) and (pointer:fine){
  .notes-only .brand-meta{margin-top:10px}
 }
