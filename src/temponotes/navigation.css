@@ -472,6 +472,9 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 .notes-only .brand-meta :is(.current-time,.current-calendar){font-size:11px;letter-spacing:.045em}
 .notes-only .brand-meta .current-time{margin-left:0}
 .brand-meta .current-calendar{flex-basis:auto}
+@media(min-width:761px) and (hover:hover) and (pointer:fine){
+ .notes-only .brand-meta{margin-top:10px}
+}
 @media(max-width:600px), (hover:none) and (pointer:coarse){
  .notes-only .brand{padding-top:12px}
  .notes-only .brand-title,.notes-only .current-date{transform:none}
