@@ -13,12 +13,22 @@ window.addEventListener('storage',event=>{if(event.key===leavesKey||event.key===
 
 (()=>{'use strict';
 const pictures=DAILY_PICTURES,key='danki:pictures:v1',media=matchMedia('(max-width:700px)');let enabled=true,timer;
+// Keep the Christmas cabin and reindeer through 4 February (Cyprus time).
+const christmasPicture=pictures.find(picture=>picture.source==='christmas-reindeers-wallpaper-3840x2160-cozy-cabin-cozy-cabins-27026.jpg');
+const rotationResumes=Date.parse('2027-02-05T00:00:00+02:00');
 function read(){try{return localStorage.getItem(key)!=='off';}catch{return enabled;}}
 function apply(on=read()){
  enabled=on;const root=document.documentElement;root.dataset.dankiPictures=on?'on':'off';
  const button=document.querySelector('#background-toggle');if(button){button.setAttribute('aria-pressed',String(on));button.title=on?'PICTURES ON':'PICTURES OFF';}
- if(on){const now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000),item=pictures[((day%pictures.length)+pictures.length)%pictures.length];root.style.setProperty('--danki-picture','url("/wallpapers/'+item[media.matches?'mobile':'desktop']+'")');}else root.style.removeProperty('--danki-picture');
- clearTimeout(timer);const now=new Date(),next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);if(on)timer=setTimeout(()=>apply(),next-now+50);
+ clearTimeout(timer);
+ if(!on){root.style.removeProperty('--danki-picture');return;}
+ const now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+ const daily=pictures[((day%pictures.length)+pictures.length)%pictures.length];
+ const item=now<rotationResumes?(christmasPicture||daily):daily;
+ root.style.setProperty('--danki-picture','url("/wallpapers/'+item[media.matches?'mobile':'desktop']+'")');
+ const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
+ const next=now<rotationResumes?Math.min(midnight,rotationResumes):midnight;
+ timer=setTimeout(()=>apply(),next-now+50);
 }
 apply();document.addEventListener('DOMContentLoaded',()=>apply());
 document.addEventListener('click',event=>{if(!event.target.closest?.('#background-toggle'))return;const on=!enabled;try{localStorage.setItem(key,on?'on':'off');}catch{}apply(on);});
