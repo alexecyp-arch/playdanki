@@ -492,9 +492,9 @@ html[data-danki-pictures="off"] #root,html[data-danki-pictures="off"] .auth-gate
 }
 
 /* Keep note text centered without a numbered gutter. */
-.note-heading{align-items:center;justify-content:center}
+.note-heading{align-items:center;justify-content:center;padding-block:2px;min-height:0}
 .note .note-body{text-align:center}
-.note .note-body p{font-size:30.6px;line-height:1.35;color:#f5f4f1;font-weight:600;text-shadow:0 -1px 1px #000,0 1px 0 #ffffff35}
+.note .note-body p{font-size:30.6px;line-height:1.18;color:#f5f4f1;font-weight:600;text-shadow:0 -1px 1px #000,0 1px 0 #ffffff35}
 html[data-danki-theme="charcoal"] .note .expiry{color:#2a111a;text-shadow:none}
 
 html[data-danki-theme="charcoal"] .note .expiry.expires-today{color:#fff}
