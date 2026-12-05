@@ -426,12 +426,12 @@ html,body{overflow:hidden}
 .notes-only .notes-area{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 
 /* One quiet, round daily timer; it occupies the page, not a scrolling overlay. */
-html body #note-day-timer{position:absolute;left:20px;top:max(14px,env(safe-area-inset-top));z-index:21;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;width:96px;height:96px;border-radius:50%!important;border:2px solid var(--danki-button-edge);padding:0;color:#fff;font:900 12px/1.3 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;background:var(--danki-button);box-shadow:inset 0 2px 0 #ffffff26,inset 0 -2px 0 #0003,0 4px 0 var(--danki-button-edge),0 5px 5px #0005;transition:translate 35ms,box-shadow 35ms;touch-action:manipulation}
-html body #note-day-timer[aria-pressed=true]{--danki-button-grain:none;--danki-button-selected:#23503a;--danki-button:#23503a;--danki-button-hover:#23503a;--danki-button-down:#23503a;--danki-button-edge:#102b1d;translate:0 2px;box-shadow:inset 0 2px 0 #0004,inset 0 -1px 0 #ffffff14,0 2px 0 var(--danki-button-edge),0 3px 3px #0004}
-html body #note-day-timer:active:not(:disabled){translate:0 2px;box-shadow:inset 0 2px 0 #0004,0 2px 0 var(--danki-button-edge)}
-html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outline:2px solid #fff;outline-offset:4px}
+html body .day-timer-face{position:absolute;left:20px;top:max(14px,env(safe-area-inset-top));z-index:21;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;width:96px;height:96px;border-radius:50%!important;border:2px solid var(--danki-button-edge);padding:0;color:#fff;font:900 12px/1.3 Arial,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;background:var(--danki-button);box-shadow:inset 0 2px 0 #ffffff26,inset 0 -2px 0 #0003,0 4px 0 var(--danki-button-edge),0 5px 5px #0005;transition:translate 35ms,box-shadow 35ms;touch-action:manipulation}
+html body .day-timer-face[aria-pressed=true]{--danki-button-grain:none;--danki-button-selected:#23503a;--danki-button:#23503a;--danki-button-hover:#23503a;--danki-button-down:#23503a;--danki-button-edge:#102b1d;translate:0 2px;box-shadow:inset 0 2px 0 #0004,inset 0 -1px 0 #ffffff14,0 2px 0 var(--danki-button-edge),0 3px 3px #0004}
+html body .day-timer-face:active:not(:disabled){translate:0 2px;box-shadow:inset 0 2px 0 #0004,0 2px 0 var(--danki-button-edge)}
+html body .day-timer-face:disabled{opacity:1}.day-timer-face:focus-visible{outline:2px solid #fff;outline-offset:4px}
 @media(min-width:901px){.has-note-day-timer .notes-only .header{padding-left:132px}}
-@media(max-width:900px){html body #note-day-timer{left:12px;top:max(10px,env(safe-area-inset-top));width:72px;height:72px;font-size:9px}.has-note-day-timer .private-page-links{min-height:92px;padding-left:96px}}
+@media(max-width:900px){html body .day-timer-face{left:12px;top:max(10px,env(safe-area-inset-top));width:72px;height:72px;font-size:9px}.has-note-day-timer .private-page-links{min-height:92px;padding-left:96px}}
 
 /* Keep scrolling available without a visible scrollbar. */
 .notes-only .notes-area{scrollbar-width:none;-ms-overflow-style:none}
@@ -476,8 +476,8 @@ html body #note-day-timer:disabled{opacity:1}#note-day-timer:focus-visible{outli
 #notes-navigation #theme-switcher{justify-self:center;align-self:center;margin:0;position:relative;left:calc(var(--utility-icon-size) + var(--utility-menu-gap))}
 #notes-navigation #theme-switcher #background-toggle{width:var(--utility-icon-size);height:var(--utility-icon-size);padding:2px;place-items:center}
 html[data-danki-pictures="off"] #root,html[data-danki-pictures="off"] .auth-gate{--daily-background:none}
-#note-day-timer{user-select:none;-webkit-touch-callout:none}
-#note-day-timer .timer-seconds{font-size:.75em;line-height:1}
+.day-timer-face{user-select:none;-webkit-touch-callout:none}
+.day-timer-face .timer-seconds{font-size:.75em;line-height:1}
 @media(min-width:761px) and (hover:hover) and (pointer:fine){
  .notes-only .brand-meta{margin-top:10px}
 }
@@ -554,3 +554,21 @@ html body .note.note.selected{
 @media(min-width:761px){
  .composer-top #eternal-panel{position:fixed;left:50%;right:auto;transform:translateX(-50%);bottom:110px;width:min(720px,calc(100vw - 32px))}
 }
+
+/* The timer column becomes a swipeable row on narrower screens. */
+.day-timer-rack{--face:108px;position:absolute;top:max(10px,env(safe-area-inset-top));left:16px;z-index:21;max-width:calc(50vw - 130px)}
+.day-timer-list{display:flex;gap:8px;align-items:flex-start;padding:3px 4px 7px;overflow-x:auto;scrollbar-width:thin;scroll-snap-type:x proximity}
+html body .day-timer-rack .day-timer-face{position:static;flex:0 0 var(--face);width:var(--face);height:var(--face);gap:2px;touch-action:pan-x;scroll-snap-align:start}
+.day-timer-face u{display:block;max-width:82%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-underline-offset:2px;padding-bottom:2px}
+html body .day-timer-add{display:block;width:32px;height:26px;margin-left:calc(var(--face)/2 - 12px);padding:0;font:700 19px/1 Arial}
+.day-timer-rack small{background:#211915;color:white;padding:3px}
+.day-timer-rack [hidden]{display:none!important}
+.day-timer-stats,.day-timer-editor{background:#251d18;color:#fff5e3;border:1px solid #977655;border-radius:8px;box-shadow:0 4px 14px #0008}
+.day-timer-stats{position:fixed;inset:auto;margin:0;padding:12px;width:min(240px,calc(100vw - 12px));font:14px/1.3 Arial,sans-serif}
+.day-timer-stats header,.day-timer-stats dl{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}
+.day-timer-stats strong{overflow-wrap:anywhere}
+.day-timer-stats header button{width:26px;height:26px;padding:0}
+.day-timer-stats dl{margin:8px 0 0}.day-timer-stats dd{margin:0;text-align:right;font-weight:bold;font-variant-numeric:tabular-nums}
+.day-timer-editor label{display:grid;gap:6px;margin:12px 0;text-align:left}.day-timer-editor input{width:100%;font:inherit;padding:8px}
+@media(min-width:1250px){.day-timer-rack{max-width:calc((100vw - 1000px)/2 - 16px)}.day-timer-list{flex-direction:column;max-height:calc(100dvh - 65px);overflow-y:auto}html body .day-timer-rack .day-timer-face{touch-action:pan-y}}
+@media(max-width:900px){.day-timer-rack{--face:82px;left:8px;top:max(6px,env(safe-area-inset-top));max-width:calc(100vw - 130px)}html body .day-timer-face{font-size:10px}}
