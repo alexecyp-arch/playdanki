@@ -611,9 +611,11 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-slot:not(:disabled,.calendar-filled):hover,.calendar-slot.calendar-selected{background:#2c3039}
 .calendar-slot.calendar-selected{outline:1px solid #a7c7ff;outline-offset:-1px}
 .calendar-drop-preview{position:absolute;inset-inline:2px;top:calc(var(--drop-start) * var(--slot) + 2px);height:calc(var(--drop-length) * var(--slot) - 6px);z-index:3;pointer-events:none;border:1px solid #79dd95;border-radius:4px;background:#79dd952b}
-.calendar-slot.calendar-filled{position:relative;background:var(--task-fill);background-clip:padding-box;border:1px solid transparent;border-inline-start:2px solid #6da7ff;border-bottom:3px solid #080809;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
+.calendar-slot.calendar-filled{position:relative;background:transparent;border:0;border-bottom:3px solid #080809;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
+.calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#6da7ff 2px,var(--calendar-block-fill,var(--task-fill)) 2px);pointer-events:none}
+.calendar-slot.calendar-filled .calendar-entry{position:relative}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
-.calendar-slot.calendar-stack{background:#41454e;cursor:grab;touch-action:none}
+.calendar-slot.calendar-stack{--calendar-block-fill:#41454e;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
 .calendar-overlap-task{width:100%;padding:6px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;cursor:grab;touch-action:none}
 .calendar-overlap{z-index:30}
