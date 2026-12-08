@@ -22,7 +22,7 @@ export function mountEternal(root,request,{getSchedules,onChange,colors=Object.f
   for(const note of getSchedules().slice().sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))){
    const row=document.createElement('article');row.className='eternal-row';row.style.borderLeft='4px solid '+(colors[note.color]||colors[defaultColor])[1];row.dataset.id=note.id;
    const body=document.createElement('p'),dayText=document.createElement('small'),actions=document.createElement('div');body.textContent=note.body;dayText.textContent=dayOrder.filter(d=>note.days.includes(d)).map(d=>weekdays[d]).join(' · ');
-   const edit=document.createElement('button'),remove=document.createElement('button');edit.type=remove.type='button';edit.textContent='Edit';edit.dataset.action='edit';remove.textContent='×';remove.dataset.action='delete';remove.setAttribute('aria-label','Delete recurring task: '+note.body);const rate=document.createElement('span');rate.className='completion-rate';rate.textContent='30D Completion Rate = '+(note.rate==null?'—':note.rate+'%');actions.append(rate,edit,remove);row.append(body,dayText,actions);list.append(row);
+   const edit=document.createElement('button'),remove=document.createElement('button');edit.type=remove.type='button';edit.textContent='Edit';edit.dataset.action='edit';remove.textContent='×';remove.dataset.action='delete';remove.setAttribute('aria-label','Delete recurring task: '+note.body);actions.append(edit,remove);row.append(body,dayText,actions);list.append(row);
   }controls();
  }
  toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){fitViewport();render();if(!window.matchMedia('(max-width:760px)').matches)input.focus();}});
