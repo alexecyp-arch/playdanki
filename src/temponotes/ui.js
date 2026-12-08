@@ -51,7 +51,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    <button type="button" class="calendar-popup-close" data-action="close" aria-label="Close task">×</button>
    <h2 id="calendar-details-title"></h2><p></p><p class="calendar-duration"></p>
    <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
-   <button type="button" data-action="remove">REMOVE</button>
+   <button type="button" data-action="delete">DELETE</button>
    <button type="button" data-action="complete">COMPLETE</button>
    </div>
   </dialog>
@@ -278,7 +278,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="complete"]').hidden=!!entry.eternal;
-  dialog.querySelector('[data-action="remove"]').hidden=!!entry.eternal;
+  dialog.querySelector('[data-action="delete"]').title=entry.eternal?'Delete this occurrence':'Delete task';
   dialog.showModal();
  }
  const overlapEntries=new WeakMap();
@@ -439,7 +439,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action||!viewing)return;
   const {day,slot,entry}=viewing;dialog.close();
   if(action==='close')return;
-  await save({entry,from:{day,slot}});
+  await save({entry,from:{day,slot},skipOccurrence:action==='delete'&&!!entry.eternal});
  };
  entryColor.onchange=async()=>{
   if(!viewing)return;

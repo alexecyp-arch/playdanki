@@ -32,7 +32,7 @@ function setEntries(slots,slot,entries){
  else delete slots[slot];
 }
 
-function applyChange(records,{entry,from,to,origin},remove){
+function applyChange(records,{entry,from,to,origin,skipOccurrence},remove){
  const source=records.get(from?.day),target=records.get(to?.day),home=records.get(origin);
  if(remove){
   if(source)setEntries(source,from.slot,entriesAt(source,from.slot).filter(item=>!sameOccurrence(item,entry,from.day)));
@@ -41,7 +41,8 @@ function applyChange(records,{entry,from,to,origin},remove){
  if(target)setEntries(target,to.slot,[...entriesAt(target,to.slot),origin?{...entry,origin}:entry]);
  if(home){
   const relocated={...home.relocated};
-  if(to&&to.day!==origin)relocated[entry.id]=true;
+  if(skipOccurrence)relocated[entry.id]='deleted';
+  else if(to&&to.day!==origin)relocated[entry.id]=true;
   else delete relocated[entry.id];
   if(Object.keys(relocated).length)home.relocated=relocated;
   else delete home.relocated;
@@ -135,12 +136,12 @@ export function createCalendarStore({auth,db,sdk,uid}){
   },
   async save(change){
    check();
-   const changes=(change.changes||[change]).map(({entry,from=null,to=null})=>{
+   const changes=(change.changes||[change]).map(({entry,from=null,to=null,skipOccurrence=false})=>{
     const length=entry.length||1;
     if((!from&&!to)||[from,to].some(point=>point&&(!validDay(point.day)||!validSlot(point.slot)))||!Number.isInteger(length)||length<1||(to&&to.slot+length>SLOTS_PER_DAY))throw Error('Choose a time range within one day.');
     const origin=entry.eternal?(entry.origin||from?.day):null;
     if(entry.eternal&&!validDay(origin))throw Error('Invalid recurring task.');
-    return {entry,from,to,origin};
+    return {entry,from,to,origin,skipOccurrence:!!(origin&&!to&&skipOccurrence)};
    });
    const operation={changes,due:change.due||{},days:[...new Set(changes.flatMap(c=>[c.from?.day,c.to?.day,c.origin]).filter(Boolean))]};
    const next=project(operation,day=>display.get(day)?.slots);
