@@ -616,7 +616,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#6da7ff 2px,var(--calendar-block-fill,var(--task-fill)) 2px);pointer-events:none}
 .calendar-slot.calendar-filled .calendar-entry{position:relative}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
-.calendar-slot.calendar-stack{--calendar-block-fill:#41454e;cursor:grab;touch-action:none}
+.calendar-slot.calendar-stack{--calendar-block-fill:#60438a;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
 .calendar-overlap-task{width:100%;padding:6px;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;cursor:grab;touch-action:none}
 .calendar-overlap{z-index:30}
