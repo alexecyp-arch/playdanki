@@ -29,14 +29,14 @@ const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className
 export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
-  <header class="header"><h1>TEMPOTASKS</h1></header>
+  <header class="header"><div class="note-tools"></div><h1>TEMPOTASKS</h1></header>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>
    <label class="sr-only" for="calendar-date">Choose calendar date</label><input id="calendar-date" type="date">
    <button type="button" class="calendar-next" aria-label="Next week">›</button>
   </div>
   <div class="calendar-scroll" tabindex="0" aria-label="30-minute time slots"><div class="calendar-dates" aria-label="Days of the week"></div><div class="calendar-grid"></div></div>
-  <footer class="composer"><p class="calendar-message" role="status" hidden></p><div class="note-tools"></div></footer>
+  <p class="calendar-message" role="status" hidden></p>
   <dialog class="delete-confirm calendar-editor" aria-labelledby="calendar-editor-title">
    <h2 id="calendar-editor-title">Write a task</h2>
    <form class="calendar-compose"><div class="calendar-write"><label class="sr-only" for="note">Write a task</label>
@@ -53,7 +53,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   </dialog>
   <dialog class="delete-confirm calendar-details" aria-labelledby="calendar-details-title">
    <button type="button" class="calendar-popup-close" data-action="close" aria-label="Close task">×</button>
-   <h2 id="calendar-details-title"></h2><p></p>
+   <h2 id="calendar-details-title"></h2><p></p><p class="calendar-duration"></p>
    <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
    <button type="button" data-action="remove">REMOVE</button>
    <button type="button" data-action="complete">COMPLETE</button>
@@ -151,13 +151,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     let rows=1;
     if(records)while(slot+rows<SLOTS_PER_DAY&&entries[slot+rows]?.length===records.length&&records.every((r,i)=>r===entries[slot+rows][i]))rows++;
     const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
-    if(slot%2===0)cell.dataset.hour='';
     if(entry){
-     cell.classList.add('calendar-filled');cell.classList.toggle('calendar-stack',stack);cell.draggable=!stack;
+     cell.classList.add('calendar-filled');cell.classList.toggle('calendar-stack',stack);cell.draggable=true;
      cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);
      cell.style.setProperty('--task-length',rows);
      const ends={top:slot===records[0].start,bottom:slot+rows===records[0].start+(entry.length||1)};
-     for(const edge of stack?[]:['top','bottom'].filter(edge=>ends[edge])){
+     for(const edge of ['top','bottom'].filter(edge=>stack||ends[edge])){
       const handle=part('calendar-resize','span');handle.dataset.edge=edge;handle.setAttribute('aria-hidden','true');cell.append(handle);
      }
     }
@@ -213,7 +212,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(disposed)return false;
   say();
   try{
-   const due=Object.fromEntries([change.from?.day,change.to?.day].filter(Boolean).map(day=>[day,dueOn(day)]));
+   const days=new Set((change.changes||[change]).flatMap(c=>[c.from?.day,c.to?.day]).filter(Boolean));
+   const due=Object.fromEntries([...days].map(day=>[day,dueOn(day)]));
    await calendar.save({...change,due});return true;
   }
   catch(error){if(!disposed)say(error.message||'Could not save your task.');return false;}
@@ -225,21 +225,32 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  function entryFor(cell){
   const from=point(cell),records=displayed.get(from.day)?.[from.slot];
-  return records?.length===1?{from:{day:from.day,slot:records[0].start},entry:records[0].entry}:null;
+  return records?.length?{from,members:records}:null;
  }
  function cellAt(x,y){return document.elementFromPoint(x,y)?.closest('.calendar-slot');}
- function canDrop(item,cell,y){return !!item&&cell&&!cell.disabled&&point(cell,y).slot+(item.entry.length||1)<=SLOTS_PER_DAY;}
+ function moveGroup(item,to){
+  const delta=to.slot-item.from.slot;
+  return item.members.map(({start,entry})=>({entry,from:{day:item.from.day,slot:start},to:{day:to.day,slot:start+delta}}));
+ }
+ function canDrop(item,cell,y){
+  return !!item&&cell&&!cell.disabled&&moveGroup(item,point(cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
+ }
  async function place(item,cell,y){
   if(!canDrop(item,cell,y)){say('Choose a time within the same day.');return;}
   const to=point(cell,y);
   if(to.day===item.from.day&&to.slot===item.from.slot){say();return;}
   if(overlap.open)overlap.close();
-  await save({...item,to});
+  await save({changes:moveGroup(item,to)});
+ }
+ function duration(entry){
+  const minutes=(entry.length||1)*30,hours=Math.floor(minutes/60),rest=minutes%60;
+  return [hours&&hours+' h',rest&&rest+' min'].filter(Boolean).join(' ');
  }
  function inspect(day,slot,entry){
   viewing={day,slot,entry};
   dialog.querySelector('h2').textContent=dateTime(day,slot);
   dialog.querySelector('p').textContent=(entry.eternal&&schedules.find(t=>t.id===entry.id)?.body)||entry.body;
+  dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="complete"]').hidden=!!entry.eternal;
   dialog.querySelector('[data-action="remove"]').hidden=!!entry.eternal;
@@ -251,8 +262,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   overlapList.replaceChildren();
   for(const {entry,start} of records){
    const li=document.createElement('li'),task=schedules.find(t=>entry.eternal&&t.id===entry.id);
-   const row=button(task?.body||entry.body,'calendar-overlap-task');
-   row.draggable=true;overlapEntries.set(row,{from:{day,slot:start},entry});
+   const row=button((task?.body||entry.body)+' · '+duration(entry),'calendar-overlap-task');
+   row.draggable=true;overlapEntries.set(row,{from:{day,slot:start},members:[{entry,start}]});
    row.onclick=()=>{if(performance.now()>=ignoreTouchClick){overlap.close();inspect(day,start,entry);}};
    li.append(row);overlapList.append(li);
   }
@@ -331,21 +342,28 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    resize={id:event.pointerId,edge:handle.dataset.edge,cell,item};
    return;
   }
-  const chip=hit?.closest('.calendar-filled:not(.calendar-stack),.calendar-overlap-task');if(!chip||event.pointerType!=='touch'||touch)return;
+  const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');if(!chip||event.pointerType!=='touch'||touch)return;
   chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item:overlapEntries.get(chip)||entryFor(chip),x:event.clientX,y:event.clientY};
  },options);
  document.addEventListener('pointermove',event=>{
   if(resize?.id===event.pointerId){
    const {cell,item,edge}=resize,rect=cell.parentElement.getBoundingClientRect();
    const row=rect.height/SLOTS_PER_DAY;
-   const start=item.from.slot,end=start+(item.entry.length||1);
+   const start=Math.max(...item.members.map(m=>m.start)),end=Math.min(...item.members.map(m=>m.start+(m.entry.length||1)));
    const boundary=Math.max(0,Math.min(SLOTS_PER_DAY,Math.round((event.clientY-rect.top)/row)));
    const first=edge==='top'?Math.min(boundary,end-1):start;
    const last=edge==='bottom'?Math.max(boundary,start+1):end;
    const next={day:item.from.day,slot:first},length=last-first;
    if(length>0){
     if(!resize.preview){resize.preview=part('calendar-resize-preview');cell.parentElement.append(resize.preview);}
-    resize.preview.style.top=first*row+'px';resize.preview.style.height=length*row+'px';resize.next=next;resize.length=length;
+    resize.preview.style.top=first*row+'px';resize.preview.style.height=length*row+'px';
+    resize.changes=item.members.flatMap(({entry,start:oldStart})=>{
+     const oldEnd=oldStart+(entry.length||1);
+     const newStart=edge==='top'?(oldStart===start?first:Math.min(oldStart,first)):oldStart;
+     const newEnd=edge==='bottom'?(oldEnd===end?last:Math.max(oldEnd,last)):oldEnd;
+     if(newStart===oldStart&&newEnd===oldEnd)return [];
+     return [{entry:{...entry,length:newEnd-newStart},from:{day:next.day,slot:oldStart},to:{day:next.day,slot:newStart}}];
+    });
    }
    return;
   }
@@ -358,8 +376,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function endTouch(event){
   if(resize?.id===event.pointerId){
    const change=resize;resize=null;change.preview?.remove();ignoreTouchClick=performance.now()+350;
-   const {item,next,length}=change;
-   if(event.type==='pointerup'&&next&&(next.slot!==item.from.slot||length!==(item.entry.length||1)))void save({...item,entry:{...item.entry,length},to:next});
+   if(event.type==='pointerup'&&change.changes?.length)void save({changes:change.changes});
    queueUpdate();return;
   }
   if(touch?.id!==event.pointerId)return;

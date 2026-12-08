@@ -27,11 +27,12 @@ function setEntries(slots,slot,entries){
  else delete slots[slot];
 }
 
-function applyChange(records,{entry,from,to,due,origin}){
+function applyChange(records,{entry,from,to,origin},remove){
  const source=records.get(from?.day),target=records.get(to?.day),home=records.get(origin);
- const previous=from&&daySlots(source,due[from.day]||[],from.day)[from.slot];
- if(from&&!previous?.some(item=>item.start===from.slot&&sameOccurrence(item.entry,entry,from.day)))throw Error('This task moved. Choose it again.');
- if(source)setEntries(source,from.slot,entriesAt(source,from.slot).filter(item=>!sameOccurrence(item,entry,from.day)));
+ if(remove){
+  if(source)setEntries(source,from.slot,entriesAt(source,from.slot).filter(item=>!sameOccurrence(item,entry,from.day)));
+  return;
+ }
  if(target)setEntries(target,to.slot,[...entriesAt(target,to.slot),origin?{...entry,origin}:entry]);
  if(home){
   const relocated={...home.relocated};
@@ -63,7 +64,16 @@ export function createCalendarStore({auth,db,sdk,uid}){
   }
  }
  function project(operation,lookup){
-  return applyChange(new Map(operation.days.map(day=>[day,{...lookup(day)}])),operation);
+  const records=new Map(operation.days.map(day=>[day,{...lookup(day)}])),sourceDays=new Map();
+  for(const {from,entry} of operation.changes){
+   if(!from)continue;
+   if(!sourceDays.has(from.day))sourceDays.set(from.day,daySlots(records.get(from.day),operation.due[from.day]||[],from.day));
+   const previous=sourceDays.get(from.day)[from.slot];
+   if(!previous?.some(item=>item.start===from.slot&&sameOccurrence(item.entry,entry,from.day)))throw Error('A task moved. Choose it again.');
+  }
+  for(const change of operation.changes)applyChange(records,change,true);
+  for(const change of operation.changes)applyChange(records,change,false);
+  return records;
  }
  function rebase(days){
   const next=new Map([...days].filter(day=>confirmed.has(day)).map(day=>[day,confirmed.get(day).slots]));
@@ -118,13 +128,16 @@ export function createCalendarStore({auth,db,sdk,uid}){
    },fail);
    return()=>{listeners.delete(day);stop();};
   },
-  async save({entry,from=null,to=null,due={}}){
+  async save(change){
    check();
-   const length=entry.length||1;
-   if((!from&&!to)||[from,to].some(point=>point&&(!validDay(point.day)||!validSlot(point.slot)))||!Number.isInteger(length)||length<1||(to&&to.slot+length>SLOTS_PER_DAY))throw Error('Choose a time range within one day.');
-   const origin=entry.eternal?(entry.origin||from?.day):null;
-   if(entry.eternal&&!validDay(origin))throw Error('Invalid recurring task.');
-   const operation={entry,from,to,due,origin,days:[...new Set([from?.day,to?.day,origin].filter(Boolean))]};
+   const changes=(change.changes||[change]).map(({entry,from=null,to=null})=>{
+    const length=entry.length||1;
+    if((!from&&!to)||[from,to].some(point=>point&&(!validDay(point.day)||!validSlot(point.slot)))||!Number.isInteger(length)||length<1||(to&&to.slot+length>SLOTS_PER_DAY))throw Error('Choose a time range within one day.');
+    const origin=entry.eternal?(entry.origin||from?.day):null;
+    if(entry.eternal&&!validDay(origin))throw Error('Invalid recurring task.');
+    return {entry,from,to,origin};
+   });
+   const operation={changes,due:change.due||{},days:[...new Set(changes.flatMap(c=>[c.from?.day,c.to?.day,c.origin]).filter(Boolean))]};
    const next=project(operation,day=>display.get(day)?.slots);
    return new Promise((resolve,reject)=>{
     queue.push({...operation,resolve,reject});changed(next);void push();

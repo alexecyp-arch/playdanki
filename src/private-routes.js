@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const routes = new Map([
-    ['/tempotasks/', {id: 'notes', title: 'TEMPOTASKS'}],
+    ['/', {id: 'notes', title: 'TEMPOTASKS'}],
     ['/weight-tracker/', {id: 'weight', title: 'W LOGS'}],
     ['/plans/', {id: 'planner', title: 'PLANS'}],
     ['/sleep-tracker/', {id: 'sleep', title: 'S LOGS', warm: false}],
@@ -10,21 +10,23 @@
   const regularClick = event =>
     !event.defaultPrevented && event.button === 0 && !event.ctrlKey &&
     !event.metaKey && !event.shiftKey && !event.altKey;
-  const linkPath = link => link?.origin === location.origin ? link.pathname : '';
+  const homeGames='/games/';
+  const canonical = path => path === '/tempotasks/' ? '/' : path;
+  const linkPath = link => link?.origin === location.origin ? canonical(link.pathname) : '';
   let embedded = false;
   if (parent !== window) {
     try { embedded = window.frameElement?.classList.contains('private-route-frame'); } catch {}
     if (!embedded) return;
     document.addEventListener('click', event => {
       const path = linkPath(event.target.closest?.(links));
-      if (!regularClick(event) || (path !== '/' && !routes.has(path))) return;
+      if (!regularClick(event) || (path !== homeGames && !routes.has(path))) return;
       event.preventDefault();
       parent.postMessage({type: 'danki-private-navigate', path}, location.origin);
     });
     return;
   }
 
-  const hostPath = location.pathname.replace(/index\.html$/, '');
+  const hostPath = canonical(location.pathname.replace(/index\.html$/, ''));
   const host = routes.get(hostPath);
   if (!host && !document.querySelector('.home-page-links')) return;
   const frames = new Map();
@@ -132,11 +134,11 @@
   }
 
   function go(path) {
-    if (host && path === '/') {
-      location.assign('/');
+    if (host && path === homeGames) {
+      location.assign(homeGames);
       return;
     }
-    if (path === hostPath || (!host && path === '/')) {
+    if (path === hostPath || (!host && path === homeGames)) {
       history.replaceState(null, '', hostUrl);
       display(null);
     } else if (routes.has(path) && active !== path) {
@@ -191,7 +193,7 @@
     hide();
   });
   window.addEventListener('popstate', () => {
-    const path = location.pathname;
+    const path = canonical(location.pathname);
     if (path !== hostPath && routes.has(path)) {
       if (uid) display(path);
       else location.reload();

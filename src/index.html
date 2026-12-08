@@ -4,18 +4,6 @@
 <meta charset="utf-8">
 <base href="/">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script>
-if (matchMedia('(pointer:coarse)').matches &&
-    (matchMedia('(display-mode:standalone)').matches || navigator.standalone === true)) {
-  try {
-    const key = 'danki:installed-session';
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, '1');
-      location.replace('/tempotasks/' + location.search + location.hash);
-    }
-  } catch {}
-}
-</script>
 <meta name="theme-color" content="#071e48">
 <meta name="description" content="Practice languages and learning games with simple cards and saved progress.">
 <title>German practice</title>
@@ -24,7 +12,7 @@ if (matchMedia('(pointer:coarse)').matches &&
 <script defer src="card-navigation.js"></script><script defer src="german-voice.js"></script><script defer src="app.js"></script>
 </head>
 <body>
-<nav class="home-page-links utility-menu"><a class="temponotes-link" href="tempotasks/">TEMPOTASKS</a><a class="temponotes-link weight-link" href="weight-tracker/">W LOGS</a><a class="plan-link temponotes-link" href="plans/" aria-label="Plans" title="Plans"><span class="plan-icon" aria-hidden="true"></span></a></nav>
+<nav class="home-page-links utility-menu"><a class="temponotes-link" href="/">TEMPOTASKS</a><a class="temponotes-link weight-link" href="weight-tracker/">W LOGS</a><a class="plan-link temponotes-link" href="plans/" aria-label="Plans" title="Plans"><span class="plan-icon" aria-hidden="true"></span></a></nav>
 <header class="navigation">
   <details id="languages-menu" class="games-menu">
     <summary id="languages-toggle" aria-expanded="false" aria-controls="languages-list">LANGUAGES</summary>
