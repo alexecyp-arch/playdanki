@@ -25,7 +25,8 @@ const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className
 export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
-  <header class="header"><div class="note-tools"></div><h1>TEMPOTASKS</h1></header>
+  <h1 class="sr-only">TEMPOTASKS</h1>
+  <div class="note-tools"></div>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>
    <label class="sr-only" for="calendar-date">Choose calendar date</label><input id="calendar-date" type="date">
@@ -52,20 +53,20 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    <h2 id="calendar-details-title"></h2><label class="sr-only" for="calendar-edit-text">Task text</label>
    <textarea id="calendar-edit-text" maxlength="10000" rows="3" required></textarea><p class="calendar-duration"></p>
    <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
-   <button type="button" data-action="save">SAVE</button>
    <button type="button" data-action="delete">DELETE</button>
    <button type="button" data-action="complete">COMPLETE</button>
-   </div>
+   </div><p class="calendar-edit-error" role="alert" hidden></p>
   </dialog>
  </main></div>`;
  const $=s=>root.querySelector(s),dateInput=$('#calendar-date'),head=$('.calendar-dates'),grid=$('.calendar-grid'),scroller=$('.calendar-scroll'),editor=$('.calendar-editor');
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
- const editText=$('#calendar-edit-text'),saveEdit=dialog.querySelector('[data-action="save"]');
+ const editText=$('#calendar-edit-text'),editError=$('.calendar-edit-error');
+ let editTimer;
  const overlap=$('.calendar-overlap'),overlapList=overlap.querySelector('ul');
  const controller=new AbortController(),options={signal:controller.signal};
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
- const stopLocked=locked?mountLocked(root,locked):()=>{};
+ const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
  const hidePastKey='danki:calendar-hide-past';
  let hidePast=true;
  try{hidePast=localStorage.getItem(hidePastKey)!=='off';}catch{}
@@ -254,25 +255,17 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const from=point(cell),records=displayed.get(from.day)?.[from.slot];
   return records?.length?{from,members:records}:null;
  }
- let pressedTask=null;
- function grabTask(cell,y){
-  const task=overlapEntries.get(cell)||entryFor(cell);
-  if(!task)return null;
-  const bounds=cell.getBoundingClientRect();
-  return {...task,grabOffset:cell.classList.contains('calendar-slot')?Math.max(0,Math.min(bounds.height-1,y-bounds.top)):0};
- }
- function dropPoint(item,cell,y){return point(cell,y-item.grabOffset);}
  function cellAt(x,y){return document.elementFromPoint(x,y)?.closest('.calendar-slot');}
  function moveGroup(item,to){
   const delta=to.slot-item.from.slot;
   return item.members.map(({start,entry})=>({entry,from:{day:item.from.day,slot:start},to:{day:to.day,slot:start+delta}}));
  }
  function canDrop(item,cell,y){
-  return !!item&&cell&&!cell.disabled&&moveGroup(item,dropPoint(item,cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
+  return !!item&&cell&&!cell.disabled&&moveGroup(item,point(cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
  }
  async function place(item,cell,y){
   if(!canDrop(item,cell,y)){say('Choose a time within the same day.');return;}
-  const to=dropPoint(item,cell,y);
+  const to=point(cell,y);
   if(to.day===item.from.day&&to.slot===item.from.slot){say();return;}
   if(overlap.open)overlap.close();
   await save({changes:moveGroup(item,to)});
@@ -288,7 +281,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function inspect(day,slot,entry){
   viewing={day,slot,entry,body:taskText(entry)};
   dialog.querySelector('h2').textContent=dateTime(day,slot);
-  editText.value=viewing.body;saveEdit.disabled=true;
+  editText.value=viewing.body;editError.hidden=true;
   dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="complete"]').hidden=!!entry.eternal;
@@ -328,8 +321,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  document.addEventListener('dragstart',event=>{
   const cell=event.target.closest('.calendar-filled,.calendar-overlap-task');if(!cell)return;
   if(touch||resize){event.preventDefault();return;}
-  drag=grabTask(cell,pressedTask?.cell===cell?pressedTask.y:event.clientY);
-  pressedTask=null;
+  drag=overlapEntries.get(cell)||entryFor(cell);
   if(!drag)return;
   event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',cell.textContent);
  },options);
@@ -338,7 +330,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let previewStart=-1,previewEnd=-1;
  function highlight(cell,item,y){
   if(!cell||!canDrop(item,cell,y)){dropPreview.remove();return;}
-  const column=cell.parentElement,changes=moveGroup(item,dropPoint(item,cell,y));
+  const column=cell.parentElement,changes=moveGroup(item,point(cell,y));
   const start=Math.min(...changes.map(({to})=>to.slot));
   const end=Math.max(...changes.map(({to,entry})=>to.slot+(entry.length||1)));
   if(dropPreview.parentElement===column&&previewStart===start&&previewEnd===end)return;
@@ -403,12 +395,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    return;
   }
   const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');
-  if(event.pointerType!=='touch'){
-   pressedTask=chip&&event.button===0?{cell:chip,y:event.clientY}:null;
-   return;
-  }
-  if(!chip||touch)return;
-  const item=grabTask(chip,event.clientY);if(!item)return;
+  if(!chip||event.pointerType!=='touch'||touch)return;
+  const item=overlapEntries.get(chip)||entryFor(chip);if(!item)return;
   chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY};
  },options);
  document.addEventListener('pointermove',event=>{
@@ -436,7 +424,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(touch?.id!==event.pointerId)return;
   if(!touch.ghost&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<7)return;
   if(!touch.ghost){touch.ghost=part('calendar-ghost');touch.ghost.textContent=touch.chip.textContent;document.body.append(touch.ghost);}
-  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+(touch.y-touch.item.grabOffset)+'px)';
+  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+touch.y+'px)';
   trackDrag(touch.x,touch.y);
  },options);
  function endTouch(event){
@@ -461,21 +449,33 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  document.addEventListener('pointercancel',endTouch,options);
  dialog.onclick=async event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action||!viewing)return;
-  if(action==='save'){await saveDetails();return;}
-  const {day,slot,entry}=viewing;dialog.close();
-  if(action==='close')return;
+  if(action==='close'){closeDetails();return;}
+  const {day,slot,entry}=viewing;
+  clearTimeout(editTimer);viewing=null;dialog.close();
   await save({entry,from:{day,slot},skipOccurrence:action==='delete'&&!!entry.eternal});
  };
- async function saveDetails(){
-  if(!viewing)return;
-  const {day,slot,entry}=viewing;
-  const body=editText.value.trim();
-  if(!body)return;
-  const next=body===viewing.body?entry:{...entry,body,...(entry.eternal?{customBody:true}:{})};
-  const color=calendarColor(entryColor.value);
-  dialog.close();await save({entry:{...next,color},from:{day,slot},to:{day,slot}});
+ function closeDetails(){
+  void saveDetails();
+  viewing=null;dialog.close();
  }
- editText.oninput=()=>{saveEdit.disabled=!editText.value.trim()||editText.value.trim()===viewing?.body;};
+ dialog.oncancel=event=>{event.preventDefault();closeDetails();};
+ async function saveDetails(){
+  clearTimeout(editTimer);
+  if(!viewing||disposed)return;
+  const previous=viewing,{day,slot,entry}=previous;
+  const body=editText.value.trim()||previous.body;
+  const color=calendarColor(entryColor.value);
+  if(body===previous.body&&color===calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color))return;
+  const next={...entry,color,...(body===previous.body?{}:{body,...(entry.eternal?{customBody:true}:{})})};
+  const edited={day,slot,entry:next,body};viewing=edited;editError.hidden=true;
+  const location={day,slot};
+  if(!await save({entry:next,from:location,to:location})&&viewing===edited){
+   viewing=previous;
+   editError.textContent='Could not save your changes. Try again.';
+   editError.hidden=false;
+  }
+ }
+ editText.oninput=()=>{clearTimeout(editTimer);editTimer=setTimeout(saveDetails,300);};
  entryColor.onchange=saveDetails;
  $('.calendar-cancel').onclick=()=>editor.close();
  editor.onclose=()=>{target=null;grid.querySelector('.calendar-selected')?.classList.remove('calendar-selected');controls();};
@@ -496,5 +496,5 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  markCurrentTime();
  const stopSchedules=watchSchedules?.(setSchedules);
  if(!watchSchedules)void refresh();
- return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);stopDragScroll();cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
+ return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }
