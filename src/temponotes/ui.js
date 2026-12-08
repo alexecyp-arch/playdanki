@@ -10,6 +10,13 @@ const dateOf=day=>new Date(day+'T12:00:00');
 const hourLabel=slot=>String(slot>>1).padStart(2,'0')+':'+(slot%2?'30':'00');
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
+const palette={
+ green:['Green','#205d3b'],amber:['Yellow','#785515'],purple:['Purple','#60438a'],
+ redwood:['Red','#853e44'],blue:['Blue','#304f85'],'weathered-ash':['Grey','#4c505a']
+};
+const defaultColor='weathered-ash';
+const calendarColor=color=>Object.hasOwn(palette,color)?color:defaultColor;
+const colorOptions=Object.entries(palette).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join('');
 
 const button=(label,cls)=>Object.assign(document.createElement('button'),{type:'button',textContent:label,className:cls});
 const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className:cls});
@@ -34,12 +41,14 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
    <form class="calendar-compose"><div class="calendar-write"><label class="sr-only" for="note">Write a task</label>
     <textarea id="note" maxlength="10000" placeholder="Write a task…" rows="2"></textarea>
     <small class="calendar-destination" aria-live="polite"></small></div>
+    <label class="sr-only" for="task-color">Task color</label><select id="task-color">${colorOptions}</select>
     <button class="send" type="submit" disabled aria-label="Add task to calendar">↑</button>
    </form>
    <p class="calendar-message" role="status" hidden></p>
   </div></footer>
   <dialog class="delete-confirm calendar-details" aria-labelledby="calendar-details-title">
-   <h2 id="calendar-details-title"></h2><p></p><div>
+   <h2 id="calendar-details-title"></h2><p></p>
+   <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
    <button type="button" data-action="close">CLOSE</button>
    <button type="button" data-action="move">MOVE</button>
    <button type="button" data-action="remove">REMOVE</button>
@@ -51,8 +60,13 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
  const controller=new AbortController(),options={signal:controller.signal};
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,pending=null,viewing=null,drag=null,touch=null,raf=0,paint=0,ignoreTouchClick=0,busy=false,disposed=false,syncing=false;
- const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:refresh});
+ const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(root,locked):()=>{};
+ const composeColor=$('#task-color'),entryColor=$('.calendar-entry-color');composeColor.value=defaultColor;
+ const hours=part('calendar-hours');
+ hours.setAttribute('aria-hidden','true');
+ for(let slot=0;slot<48;slot++){const time=part('calendar-tick');time.textContent=hourLabel(slot);hours.append(time);}
+ const clock=part('calendar-gutter');clock.textContent='TIME';
  function say(text=''){message.textContent=text;message.hidden=!text;}
  function controls(){
   const allowed=target&&slots.has(target.day)&&!slots.get(target.day)[target.slot];
@@ -64,9 +78,13 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  }
  function update(){
   if(disposed||drag||touch)return;
-  head.replaceChildren();grid.replaceChildren();trays.replaceChildren();
+  head.replaceChildren(clock);grid.replaceChildren(hours);trays.replaceChildren(part('calendar-gutter'));
   for(const day of days){
-   const active=day===selectedDay,heading=button(weekday.format(dateOf(day)),'calendar-day');
+   const active=day===selectedDay,heading=button('','calendar-day');
+   for(const {type,value} of weekday.formatToParts(dateOf(day))){
+    if(type==='weekday'||type==='day'){const label=part(type==='day'?'calendar-date-number':'calendar-weekday','span');label.textContent=value;heading.append(label);}
+   }
+   heading.setAttribute('aria-label',weekday.format(dateOf(day)));
    heading.dataset.day=day;heading.setAttribute('aria-pressed',String(active));if(day===today())heading.setAttribute('aria-current','date');head.append(heading);
    const column=part('calendar-column');column.classList.toggle('calendar-active-day',active);
    column.setAttribute('aria-label',dateLabel.format(dateOf(day)));
@@ -76,17 +94,17 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
     const stored=entries?.[slot],task=stored?.eternal?due.find(t=>t.id===stored.id):null;
     const entry=stored;
     const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
-    if(entry){cell.classList.add('calendar-filled');scheduled.add(entry.id);}
+    if(entry){cell.classList.add('calendar-filled');scheduled.add(entry.id);cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);}
     cell.classList.toggle('calendar-selected',target?.day===day&&target?.slot===slot);
     cell.disabled=!entries;
-    const time=part('calendar-time','span');time.textContent=hourLabel(slot);
     const title=part('calendar-entry','span');title.textContent=task?.body||entry?.body||'';
     cell.setAttribute('aria-label',dateTime(day,slot)+(title.textContent?', '+title.textContent:', free'));
-    cell.append(time,title);column.append(cell);
+    cell.append(title);column.append(cell);
    }
    for(const task of due){
     if(scheduled.has(task.id))continue;
     const chip=button(task.body,'calendar-chip');chip.dataset.day=day;chip.dataset.eternal=task.id;chip.draggable=true;
+    chip.style.setProperty('--task-fill',palette[calendarColor(task.color)][1]);
     chip.setAttribute('aria-pressed',String(pending?.day===day&&pending.entry.id===task.id));chip.title=task.body;tray.append(chip);
    }
    if(!tray.childElementCount)tray.textContent='—';
@@ -131,6 +149,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   viewing={day,slot,entry};
   dialog.querySelector('h2').textContent=dateTime(day,slot);
   dialog.querySelector('p').textContent=(entry.eternal&&recurring(day).find(t=>t.id===entry.id)?.body)||entry.body;
+  entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="complete"]').hidden=entry.eternal&&(day!==today()||!recurring(day).some(t=>t.id===entry.id));
   dialog.querySelector('[data-action="remove"]').textContent=entry.eternal?'UNSCHEDULE':'REMOVE';
   dialog.showModal();
@@ -207,11 +226,17 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   }
   await save(day,{entry,from:slot});
  };
+ entryColor.onchange=async()=>{
+  if(!viewing)return;
+  const {day,slot,entry}=viewing;
+  const color=calendarColor(entryColor.value);
+  if(await save(day,{entry:{...entry,color},from:slot,to:slot})&&dialog.open)dialog.close();
+ };
  input.oninput=controls;
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();input.form.requestSubmit();}};
  input.form.onsubmit=async event=>{
   event.preventDefault();const body=input.value.trim();if(send.disabled||!body||!target)return;
-  const success=await save(target.day,{entry:{id:crypto.randomUUID(),body},to:target.slot});
+  const success=await save(target.day,{entry:{id:crypto.randomUUID(),body,color:calendarColor(composeColor.value)},to:target.slot});
   if(success&&!disposed&&input.value.trim()===body){input.value='';target=null;update();}
  };
  const reload=()=>{if(visible&&!document.hidden)void refresh();};
