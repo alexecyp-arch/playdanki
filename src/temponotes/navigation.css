@@ -611,7 +611,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-slot:not(:disabled,.calendar-filled):hover,.calendar-slot.calendar-selected{background:#2c3039}
 .calendar-slot.calendar-selected{outline:1px solid #a7c7ff;outline-offset:-1px}
 .calendar-drop-preview{position:absolute;inset-inline:2px;top:calc(var(--drop-start) * var(--slot) + 2px);height:calc(var(--drop-length) * var(--slot) - 6px);z-index:3;pointer-events:none;border:1px solid #79dd95;border-radius:4px;background:#79dd952b}
-.calendar-slot.calendar-filled{position:relative;background:var(--task-fill);background-clip:padding-box;border:1px solid transparent;border-inline-start:2px solid #6da7ff;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
+.calendar-slot.calendar-filled{position:relative;background:var(--task-fill);background-clip:padding-box;border:1px solid transparent;border-inline-start:2px solid #6da7ff;border-bottom:3px solid #080809;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{background:#41454e;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
@@ -635,6 +635,9 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .task-calendar .note-tools > aside > button{width:100%;height:25px}
 .task-calendar .calendar-past-toggle{height:25px;padding:0 6px;border:1px solid #484950;border-radius:4px;background:#1b1c20;color:#eee;font-size:10px;white-space:nowrap}
 .task-calendar .calendar-past-toggle[aria-pressed="true"]{color:#8ce5a4!important;border-color:#79dd95}
+.calendar-trash{display:grid;place-items:center;width:25px;height:25px;border:1px solid #484950;border-radius:4px;background:#1b1c20;color:#ddd}
+.calendar-trash svg{width:16px;height:16px;pointer-events:none}
+.calendar-trash-active{border-color:#ff8b89;background:#472323;color:#ffadab}
 .task-calendar #eternal-panel{right:auto;left:0;top:31px;bottom:auto}
 .eternal-durations{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:5px;margin:8px 0;padding:6px;border:1px solid #393c42}
 .eternal-durations [hidden],.eternal-durations[hidden]{display:none}
@@ -646,12 +649,12 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-actions button{width:auto;height:30px;font-size:11px;padding:0 7px;white-space:nowrap}
 .calendar-editor-error{grid-column:1/-1;color:#ffb5ad}
 #root .task-calendar #note{min-height:33px;max-height:80px;padding:2px 0;margin:0;color:#ededf0}
-#root .task-calendar #note::placeholder{color:#b4b6bd}
 .calendar-destination{display:block;color:#a9adb7;font-size:10px}
 .calendar-message{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:4;width:max-content;max-width:100%;margin:0;padding:3px 8px;background:#1f2126;color:#eee;font-size:12px}
 #root .task-calendar :is(#eternal-panel,#locked-panel,.calendar-details,.calendar-editor){background:#16171a;border-color:#393c42;color:#eee}
 #root .task-calendar #eternal-panel .eternal-days button[aria-pressed="true"]{background:#35373e!important;border-color:#696c74!important}
 .calendar-details p{white-space:pre-wrap;overflow-wrap:anywhere}
+#calendar-edit-text{display:block;width:100%;min-height:75px;padding:8px;margin-bottom:8px;background:#101012;color:#eee;border:1px solid #393c42;border-radius:4px;resize:vertical}
 .calendar-details > div{flex-wrap:wrap;margin-top:12px}
 html.task-calendar-page[data-danki-pictures="on"] body{
  background-image:linear-gradient(#08080966,#080809bb),var(--danki-picture)!important;
@@ -672,10 +675,11 @@ html.task-calendar-page[data-danki-pictures="on"] body{
 }
 @media(max-width:950px){
  .task-calendar-page #notes-navigation{--utility-button-width:64px;--utility-button-height:25px;--utility-icon-size:20px;--utility-menu-gap:4px}
- .task-calendar .note-tools{display:grid;grid-template-columns:max-content max-content;gap:3px;align-items:stretch}
+ .task-calendar .note-tools{display:grid;grid-template-columns:repeat(3,max-content);gap:3px;align-items:stretch}
  .task-calendar .note-tools>.eternal-area{grid-area:1/1}
  .task-calendar .note-tools>.locked-area{grid-area:2/1}
  .task-calendar .note-tools>.calendar-past-toggle{grid-area:2/2}
+ .task-calendar .note-tools>.calendar-trash{grid-area:2/3;width:22px;height:22px}
  .task-calendar .note-tools > aside > button,.task-calendar .calendar-past-toggle{height:22px}
  #root .task-calendar .header{padding-top:55px}
 }
