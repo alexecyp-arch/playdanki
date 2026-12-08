@@ -82,8 +82,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(disposed||!visible||document.hidden)return;
   const now=new Date(),date=localDay(now),slot=now.getHours()*2+Math.floor(now.getMinutes()/30);
   if(markedSlot!==slot){
-   if(markedSlot>=0)for(const edge of [markedSlot,markedSlot+1])hours.children[edge].classList.remove('calendar-current-tick');
-   for(const edge of [slot,slot+1])hours.children[edge].classList.add('calendar-current-tick');
+   if(markedSlot>=0)hours.children[markedSlot].classList.remove('calendar-current-tick');
+   hours.children[slot].classList.add('calendar-current-tick');
    markedSlot=slot;
   }
   if(markedDay!==date){markedDay=date;queueUpdate();}
@@ -113,7 +113,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function scrollToTasks(){
   const entries=displayed.get(selectedDay);
   if(!entries||!loadedSchedules||!initialScroll)return;
-  const slot=Object.keys(entries)[0]??16,cell=grid.querySelector(`.calendar-active-day [data-slot="${slot}"]`);
+  const saved=slots.get(selectedDay),slot=Object.keys(saved).find(key=>key!=='relocated')??16;
+  const cell=grid.querySelector(`.calendar-active-day [data-slot="${slot}"]`);
   if(cell){scroller.scrollTop=Math.max(0,cell.offsetTop-6);initialScroll=false;}
  }
  function mountWeek(){

@@ -15,9 +15,11 @@ export function daySlots(stored,due,day){
  }
  const scheduled=Object.values(slots).flat();
  const remaining=due.filter(task=>!Object.hasOwn(stored.relocated||{},task.id)&&!scheduled.some(({entry})=>sameOccurrence(entry,task,day)));
- for(let slot=0,index=0;slot<SLOTS_PER_DAY&&index<remaining.length;slot++){
-  if(!slots[slot])slots[slot]=[{entry:remaining[index++],start:slot}];
+ const available=[];
+ for(let slot=SLOTS_PER_DAY-1;slot>=0&&available.length<remaining.length;slot--){
+  if(!slots[slot])available.push(slot);
  }
+ available.reverse().forEach((slot,index)=>{slots[slot]=[{entry:remaining[index],start:slot}];});
  return slots;
 }
 function setEntries(slots,slot,entries){

@@ -577,9 +577,9 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .task-calendar :is(input[type="date"],select){border:1px solid #383a40;background:#16171a;color:#ededf0;border-radius:4px;padding:4px 6px;font:inherit;font-size:12px}
 .calendar-controls{display:grid;flex:none;grid-template-columns:28px max-content 28px;justify-content:center;gap:6px;align-items:center;margin-bottom:7px}
 .calendar-controls button{width:28px;height:26px;padding:0;border:1px solid #383a40;border-radius:4px;color:#ddd;background:#1b1c20;font-size:16px;line-height:1}
-.calendar-dates,.calendar-grid{display:grid;grid-template-columns:47px repeat(7,minmax(0,1fr));gap:3px}
+.calendar-dates,.calendar-grid{display:grid;grid-template-columns:56px repeat(7,minmax(0,1fr));gap:3px}
 .calendar-dates,.calendar-scroll{background:#0d0e10}
-.calendar-dates{position:sticky;top:0;z-index:2;padding:0 0 5px}
+.calendar-dates{position:sticky;top:0;z-index:2;padding:0}
 .calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:4px 0;font:inherit;background:#141518;color:#eee;border:0;border-radius:3px}
 .calendar-weekday,.calendar-gutter{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#a6a9b0}
 .calendar-date-number{font-size:15px;line-height:1}
@@ -592,12 +592,17 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-grid{position:relative;--slot:29px;column-gap:1px;padding-bottom:10px;background:#28292e}
 .calendar-hours{position:relative;background:#0d0e10}
 .calendar-dates{column-gap:1px}
+.calendar-dates::after{content:"";grid-column:1/-1;height:4px;background:#563825 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22wood%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23704a32%22%2F%3E%3Cstop%20offset%3D%22.42%22%20stop-color%3D%22%23563825%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23382419%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.014%20.63%22%20numOctaves%3D%223%22%20seed%3D%2244%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23wood)%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cpath%20filter%3D%22url(%23grain)%22%20opacity%3D%22.29%22%20style%3D%22mix-blend-mode%3Aoverlay%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232b1a11%22%20stroke-opacity%3D%22.72%22%20stroke-width%3D%22.8%22%3E%3Cpath%20d%3D%22M0%204C72%205%20113%200%20160%204S274%208%20336%205%20423%202%20500%204M0%208C81%207%20100%2012%20138%2011S196%204%20242%207%20309%2013%20368%209%20437%206%20500%208M0%2013C60%2011%2097%2020%20151%2014S219%209%20257%2013%20327%2016%20373%2013%20446%2010%20500%2013M0%2016C63%2015%20110%2020%20154%2017S230%2013%20267%2016%20413%2015%20500%2016M137%2012q24-11%2056-3-29%2012-56%203Zm9-1q23-7%2040-3-19%208-40%203Zm9%200q15-5%2023-2-10%205-23%202ZM342%2010q16-6%2039-2-16%207-39%202Zm7%200q12-4%2023-2-11%204-23%202Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%202h500%22%20stroke%3D%22%23c09469%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M0%2018h500%22%20stroke%3D%22%2326160f%22%20opacity%3D%22.9%22%2F%3E%3C%2Fsvg%3E") left center / 500px 100% repeat-x;box-shadow:inset 0 1px #ae805b,inset 0 -1px #29190f,0 1px #21140d}
 .calendar-column{position:relative;min-width:0}
 .calendar-tick{position:relative;height:var(--slot);font-size:9px;line-height:1;color:#abafb7;font-variant-numeric:tabular-nums}
 .calendar-tick span{position:absolute;top:0;right:4px;transform:translateY(-50%);white-space:nowrap}
 .calendar-tick:first-child span{transform:none}
 .calendar-tick:last-child{position:absolute;inset:auto 0 0;height:0}
-.calendar-tick.calendar-current-tick span{color:#8ce5a4;font-size:11px;font-weight:700}
+.calendar-tick:nth-child(odd){font-size:12px}
+.calendar-tick:nth-child(even){font-size:8px}
+.calendar-tick.calendar-current-tick span{color:#8ce5a4;font-weight:700}
+.calendar-tick.calendar-current-tick:nth-child(odd) span{font-size:13px}
+.calendar-tick.calendar-current-tick:nth-child(even) span{font-size:9px}
 .calendar-slot{display:flex;align-items:center;width:100%;height:var(--slot);padding:2px 6px;border:0;border-top:1px solid #28292e;background:#141519;color:#f7f7f8;text-align:left;border-radius:0}
 .calendar-slot[data-hour]{border-top:2px solid #393b43}
 .calendar-slot:disabled{opacity:.55}
@@ -646,8 +651,8 @@ html.task-calendar-page[data-danki-pictures="on"] body{
 .task-calendar-page[data-danki-pictures="on"] :is(.calendar-dates,.calendar-hours){background:#0d0e10dc}
 @media(max-width:700px){
  .task-calendar .app{padding-inline:6px}
- .calendar-dates{grid-template-columns:43px repeat(7,minmax(0,1fr))}
- .calendar-grid{grid-template-columns:43px minmax(0,1fr)}
+ .calendar-dates{grid-template-columns:56px repeat(7,minmax(0,1fr))}
+ .calendar-grid{grid-template-columns:56px minmax(0,1fr)}
  .calendar-column:not(.calendar-active-day){display:none}
  .calendar-entry{font-size:12px}
 }
@@ -656,5 +661,6 @@ html.task-calendar-page[data-danki-pictures="on"] body{
  #root .task-calendar .header{padding-top:42px}
 }
 @media(min-width:951px){
- #root .task-calendar .header,.task-calendar .calendar-controls{padding-inline:47px 10px}
+ .calendar-scroll{scrollbar-width:none}
+ #root .task-calendar .header,.task-calendar .calendar-controls{padding-inline:56px 0}
 }
