@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <base href="/">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+if (matchMedia('(pointer:coarse)').matches &&
+    (matchMedia('(display-mode:standalone)').matches || navigator.standalone === true)) {
+  try {
+    const key = 'danki:installed-session';
+    if (!sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      location.replace('/tempotasks/' + location.search + location.hash);
+    }
+  } catch {}
+}
+</script>
 <meta name="theme-color" content="#071e48">
 <meta name="description" content="Practice languages and learning games with simple cards and saved progress.">
 <title>German practice</title>
