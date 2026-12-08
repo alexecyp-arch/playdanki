@@ -2,7 +2,7 @@ import {endOfDay,dayDeadline,nextDay,orderKey,validOrder} from './daily-notes.mj
 import {validSchedule,localDay,occurrences,noteColors,completionHistory,completionRate} from './eternal.mjs';
 import {createDayOrder,mergeNoteOrder} from './note-order.mjs';
 // Private, account-scoped adapter for the original Temponote interface.
-export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
+export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,calendarOnly=false}){
   const {doc,collection,setDoc,getDoc,serverTimestamp,onSnapshot,runTransaction,deleteDoc}=sdk;
   let disposed=false,offset=0,notes=new Map(),eternal=new Map(),syncError=null,eternalError=null,adjustments={},noteOrder={ids:[],dayOrder:null},colors={};
   const check=()=>{if(disposed||auth.currentUser?.uid!==uid)throw Error('Please sign in again.');};
@@ -32,8 +32,8 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
       return {ids:validOrder(ids)?ids:[],dayOrder:validDay?dayOrder:null};
     }catch{return {ids:[],dayOrder:null};}
   };
-  const stopOrder=onSnapshot(orderRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)noteOrder=readOrder(s);},()=>{});
-  const firstOrder=getDoc(orderRef).then(s=>{check();noteOrder=readOrder(s);});
+  const stopOrder=calendarOnly?()=>{}:onSnapshot(orderRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)noteOrder=readOrder(s);},()=>{});
+  const firstOrder=calendarOnly?null:getDoc(orderRef).then(s=>{check();noteOrder=readOrder(s);});
   const adjustmentsRef=doc(db,'users',uid,'progress','eternal-note-times');
   const readAdjustments=s=>{try{return s.exists()?JSON.parse(s.data().value):{};}catch{return {};}};
   const stopAdjustments=onSnapshot(adjustmentsRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)adjustments=readAdjustments(s);},()=>{});
@@ -49,11 +49,12 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal}){
   })();
   let firstResolve,firstReject;
   const first=new Promise((resolve,reject)=>{firstResolve=resolve;firstReject=reject;});
-  const stop=onSnapshot(collection(db,'users',uid,'temponotes'),{includeMetadataChanges:true},snapshot=>{
+  const stop=calendarOnly?()=>{}:onSnapshot(collection(db,'users',uid,'temponotes'),{includeMetadataChanges:true},snapshot=>{
     if(disposed||auth.currentUser?.uid!==uid)return;
     notes=new Map(snapshot.docs.map(d=>[d.id,{id:d.id,...d.data()}]));
     syncError=null;if(snapshot.metadata?.fromCache!==true)firstResolve();
   },error=>{syncError=error;firstReject(error);});
+  if(calendarOnly)firstResolve();
   let eternalResolve,eternalReject;
   const firstEternal=new Promise((resolve,reject)=>{eternalResolve=resolve;eternalReject=reject;});
   const stopEternal=onSnapshot(collection(db,'users',uid,'eternalNotes'),{includeMetadataChanges:true},snapshot=>{

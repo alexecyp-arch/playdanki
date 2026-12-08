@@ -158,6 +158,19 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
    pointLabel(pointX(point),y(point.value),label,isBmi?'bmi-extreme-label':'weight-extreme-label',8);
   }
  }
+ if(axis.startsWith('WEIGHT')||isBmi){
+  const markers=new Map();
+  for(const p of data.points){
+   const day=daily?new Date(p.time).toISOString().slice(0,10):sleepDay(p.time);
+   if(!['01','10','20'].includes(day.slice(-2)))continue;
+   if(!markers.has(day)||p.time>=markers.get(day).time)markers.set(day,p);
+  }
+  for(const [day,p] of markers){
+   if(p===latest)continue; // Already labelled at the same point.
+   const label=pointLabel(pointX(p),y(p.value),number(p.value),isBmi?'chart-date-value bmi-date-value':'chart-date-value',10);
+   label.dataset.date=day;
+  }
+ }
  svg.replaceChildren(contents);
  leftScale.replaceChildren(leftTicks);rightScale.replaceChildren(rightTicks);
  if(width>scroll.clientWidth)scroll.tabIndex=0;

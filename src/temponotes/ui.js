@@ -1,165 +1,225 @@
-import {orderKey,finishOrder,remainingDaysRoman} from './daily-notes.mjs';
-import {calendarLabel} from './calendar.mjs';
-import {confirmDelete} from './confirm-delete.js';
-import {localDay,noteColors,occurrences} from './eternal.mjs';
+import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
-import {createDayOrder,orderNotes} from './note-order.mjs';
 import {mountLocked} from './locked-ui.js';
 
-function noteWoodTexture(id){
- let seed=2166136261;
- for(const letter of id)seed=Math.imul(seed^letter.charCodeAt(0),16777619);
- function pick(min,max){
-  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-  return min+Math.floor(seed/4294967296*(max-min+1));
- }
- const width=420,height=36,knotX=pick(112,308),knotY=pick(12,24),knotWidth=pick(18,27),noiseSeed=pick(1,999);
- const dark=[],light=[];
- for(let y=-3;y<=height+3;y+=pick(2,4)){
-  const distance=y-knotY,bend=y+(distance<0?-1:1)*Math.max(0,8-Math.abs(distance)*.48);
-  const grain=`M0 ${y}C${pick(45,95)} ${y} ${knotX-48} ${bend} ${knotX} ${bend}S${width-42} ${y} ${width} ${y}`;
-  (pick(0,3)===0?light:dark).push(grain);
- }
- const rings=[1,.72,.43].map(scale=>{
-  const x=knotWidth*scale,y=5*scale;
-  return `M${knotX-x} ${knotY}q${x} ${-2*y} ${2*x} 0q${-x} ${2*y} ${-2*x} 0z`;
- }).join('');
- const wear=Array.from({length:12},()=>{
-  const x=pick(10,width-64),y=pick(4,height-5),length=pick(8,54);
-  return `M${x} ${y}q${Math.round(length*.55)} ${pick(-2,2)} ${length} ${pick(-1,1)}`;
- }).join('');
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
- <defs><linearGradient id="patina"><stop stop-color="#888"/><stop offset=".26" stop-color="#626262"/><stop offset=".58" stop-color="#a3a3a3"/><stop offset=".82" stop-color="#777"/><stop offset="1" stop-color="#888"/></linearGradient>
- <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".014 .36" numOctaves="2" seed="${noiseSeed}" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter></defs>
- <rect width="${width}" height="${height}" fill="url(#patina)"/><rect width="${width}" height="${height}" filter="url(#grain)" opacity=".40"/>
- <path d="${dark.join('')}" fill="none" stroke="#171717" stroke-opacity=".54" stroke-width=".95"/>
- <path d="${light.join('')}" fill="none" stroke="#dedede" stroke-opacity=".46" stroke-width=".65"/>
- <path d="${rings}" fill="none" stroke="#282828" stroke-opacity=".70" stroke-width="1.1"/>
- <path d="${wear}" fill="none" stroke="#eee" stroke-opacity=".33" stroke-width=".6" stroke-linecap="round"/></svg>`;
- return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
-}
-// The original Temponote layout, rendered with browser APIs instead of React.
-export function mount(root,request,{visible=true,locked}={}){
- const confirmController=new AbortController();
- root.innerHTML=`<div class="temponote-workspace notes-only"><main class="app"><header class="header"><div class="brand"><div class="brand-title"><span class="brand-icon" aria-hidden="true">◷</span><h1>TEMPOTASKS</h1></div><time class="current-date"></time><div class="brand-meta"><time class="current-time" aria-label="Current time"></time><span class="current-calendar" aria-label="Weekday, month and season"></span></div></div></header><section class="notes-area" id="note-list" aria-label="Your tasks"><div class="notes-wrap"><ol></ol></div></section><footer class="composer"><div class="composer-wrap"><div class="composer-top"></div><form><label class="sr-only" for="note">Write a task</label><textarea id="note" maxlength="10000" placeholder="Write a task…" rows="2"></textarea><button class="send" type="submit" disabled aria-label="Send task"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m5 12 7-7 7 7M12 5v15"/></svg></button></form><p class="order-status" role="status" aria-live="polite" hidden></p><p class="error" role="alert" hidden></p></div></footer></main></div>`;
- const $=s=>root.querySelector(s),input=$('textarea'),list=$('ol'),error=$('.error'),sendButton=$('.send'),sendIcon=sendButton.innerHTML,nodes=new Map(),extending=new Set(),deleting=new Set(),deleteAnimations=new Set();
- let notes=[],schedules=[],adjustments={},order=[],orderUntil=0,chosen=[],orderBase=[],orderTimer,savingOrder=false,busy=false,draft=null,offset=0,disposed=false,lastSync=0,loaded=false;
- let dayOrder=null,orderDraft=null;
- const tools=document.createElement('div');tools.className='note-tools';$('.composer-top').append(tools);
- const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:load});
- const orderButton=document.createElement('button');orderButton.type='button';orderButton.className='order-notes';orderButton.textContent='ORDER';tools.append(orderButton);orderButton.addEventListener('click',beginOrder);
- const stopLocked=locked?mountLocked(root,locked):()=>{};
- const duration=m=>[Math.floor(m/60)?Math.floor(m/60)+'H':'',m%60?m%60+'M':''].filter(Boolean).join(' ');
- const format=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
- const clockLabel=$('.current-time'),dateLabel=$('.current-date'),calendar=$('.current-calendar'),orderStatus=$('.order-status'),cardStates=new WeakMap();
- let renderedMinute=null,renderedDay='',nextExpiry=Infinity;
- let sendWasBusy=false;
- function tick(){
-  if(disposed||!visible||document.hidden)return;
-  const now=Date.now()+offset;
-  if(orderUntil||now>=nextExpiry||Math.floor(now/60000)!==renderedMinute)render();
- }
- function showError(message=''){if(disposed)return;error.textContent=message;error.hidden=!message;}
- function controls(){
-  input.disabled=busy;sendButton.disabled=busy||!input.value.trim();
-  if(sendWasBusy!==busy){sendWasBusy=busy;sendButton.innerHTML=busy?'…':sendIcon;}
- }
- function visibleNotes(t){return [...notes.filter(n=>n.expiresAt>t),...occurrences(schedules,t,adjustments)];}
- function activeNotes(t){return orderNotes(visibleNotes(t),order,t,orderUntil?orderDraft:dayOrder);}
- function render(prepare=false){
-  if(disposed||(!visible&&!prepare))return;
-  const t=Date.now()+offset,minute=Math.floor(t/60000),date=new Date(t),day=date.toDateString();
-  if(renderedMinute!==minute){renderedMinute=minute;clockLabel.textContent=format.format(t);clockLabel.dateTime=new Date(t).toISOString();}
-  if(renderedDay!==day){
-   renderedDay=day;
-   dateLabel.textContent=String(date.getDate());
-   dateLabel.dateTime=localDay(date);
-   dateLabel.title=date.toLocaleDateString('en-GB',{dateStyle:'long'});
-   calendar.textContent=calendarLabel(date);
-  }
-  orderButton.disabled=!!orderUntil||savingOrder;
-  orderStatus.hidden=!orderUntil&&!savingOrder;orderStatus.textContent=orderUntil?'ORDER · '+Math.max(1,Math.ceil((orderUntil-Date.now())/1000))+'S · CLICK TASKS IN ORDER':savingOrder?'SAVING ORDER…':'';
-  if(deleteAnimations.size)return;
-  const active=activeNotes(t),ids=new Set(active.map(n=>n.id));
-  nextExpiry=active.reduce((soonest,n)=>Math.min(soonest,n.expiresAt),Infinity);
-  for(const [id,li]of nodes)if(!ids.has(id)&&!deleting.has(id)){li.remove();nodes.delete(id);}
-  active.forEach((n,i)=>{
-   let li=nodes.get(n.id);if(!li){li=document.createElement('li');li.dataset.id=n.id;li.innerHTML=`<article class="note"><div class="note-heading"><div class="note-body"><p></p></div></div><div class="note-footer"><span class="expiry"></span><div class="note-time-buttons" role="group"><button data-day="1">+DAY</button></div><button class="delete" title="Completed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div></article>`;li.style.setProperty('--note-wood',noteWoodTexture(n.eternalId||n.id));nodes.set(n.id,li);}
-   const ordering=!!orderUntil,selected=ordering&&chosen.includes(orderKey(n.id)),disabled=extending.has(n.id)||ordering||savingOrder;
-   const woodColor=n.color||'brown',prior=cardStates.get(li);
-   if(list.children[i]!==li)list.insertBefore(li,list.children[i]||null);
-   if(prior?.day===day&&prior.expiresAt===n.expiresAt&&prior.index===i&&prior.text===n.body&&
-       prior.ordering===ordering&&prior.selected===selected&&prior.disabled===disabled&&prior.woodColor===woodColor)return;
-   const roman=prior?.day===day&&prior.expiresAt===n.expiresAt?prior.roman:remainingDaysRoman(n.expiresAt,t);
-   if(!prior||prior.text!==n.body||prior.ordering!==ordering||prior.selected!==selected){
-    const body=li.querySelector('.note-body');
-    li.firstElementChild.classList.toggle('eternal',!!n.eternalId);
-    li.firstElementChild.classList.toggle('selected',selected);
-    body.tabIndex=ordering?0:-1;
-    if(ordering){body.setAttribute('role','button');body.setAttribute('aria-pressed',String(selected));}
-    else{body.removeAttribute('role');body.removeAttribute('aria-pressed');}
-    body.setAttribute('aria-label',(ordering?'Choose order for task: ':'Task: ')+n.body);
-    if(prior?.text!==n.body)body.firstElementChild.textContent=n.body;
-   }
-   if(prior?.woodColor!==woodColor){
-    const footer=li.querySelector('.note-footer'),barColor=noteColors[woodColor]||noteColors.brown;
-    footer.dataset.woodColor=woodColor;footer.style.backgroundColor=footer.style.borderTopColor=barColor;
-   }
-   if(prior?.roman!==roman||prior?.expiresAt!==n.expiresAt){
-    const expiry=li.querySelector('.expiry');expiry.textContent=roman;expiry.classList.toggle('expires-today',roman==='I');
-    expiry.title='Expires '+new Date(n.expiresAt).toLocaleString();
-   }
-   if(prior?.index!==i){
-    li.querySelector('[role=group]').setAttribute('aria-label','Task actions '+(i+1));
-    li.querySelector('.delete').setAttribute('aria-label','Completed '+(i+1));
-   }
-   if(prior?.disabled!==disabled)for(const button of li.querySelectorAll('button'))button.disabled=disabled;
-   cardStates.set(li,{day,text:n.body,ordering,selected,disabled,woodColor,roman,expiresAt:n.expiresAt,index:i});
-  });
- }
- function selectNote(event){if(!orderUntil||Date.now()>=orderUntil||event.target.closest('button'))return;const li=event.target.closest('li');if(!li)return;if(event.type==='keydown'){if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();if(event.repeat)return;}else if(window.getSelection()?.toString())return;const id=orderKey(li.dataset.id);if(!chosen.includes(id)){chosen.push(id);render();}}
- function beginOrder(){
-  if(orderUntil||savingOrder)return;
-  const t=Date.now()+offset,active=activeNotes(t);
-  orderBase=active.map(n=>orderKey(n.id));
-  orderDraft=createDayOrder(active,orderBase,t);
-  chosen=[];orderUntil=Date.now()+10000;orderTimer=setTimeout(saveOrder,10000);showError();render();
- }
- async function saveOrder(){
-  if(disposed)return;
-  const next=chosen.length?finishOrder(chosen,orderBase):[];
-  orderUntil=0;chosen=[];orderDraft=null;
-  if(!next.length)return render();
-  const previous=dayOrder,t=Date.now()+offset;
-  dayOrder=createDayOrder(visibleNotes(t),next,t);
-  savingOrder=true;render();$('#note-list').scrollTo({top:0,behavior:'instant'});
-  try{
-   const r=await request('/api/note-order',{method:'POST',body:JSON.stringify({ids:next})});
-   if(!r.ok)throw Error('Could not save task order. Press ORDER to retry.');
-   const saved=await r.json();
-   order=saved.ids;dayOrder=saved.dayOrder;
-  }catch(e){dayOrder=previous;showError(e.message);}
-  finally{savingOrder=false;render();}
- }
- async function load(){const start=Date.now();try{const r=await request('/api/notes',{cache:'no-store'});if(!r.ok)throw Error('Could not sync tasks. Please refresh or sign in again.');const data=await r.json();if(disposed||start<lastSync)return;lastSync=start;offset=data.serverNow-Date.now();notes=data.notes;schedules=data.eternalNotes||[];adjustments=data.eternalAdjustments||{};if(!orderUntil&&!savingOrder){order=data.noteOrder||[];dayOrder=data.dayOrder??null;}const firstLoad=!loaded;loaded=true;eternal.render();render(firstLoad);showError();}catch(e){showError(e.message);}}
- async function send(){if(busy||!input.value.trim())return;busy=true;showError();controls();try{draft??=crypto.randomUUID();const r=await request('/api/notes',{method:'POST',body:JSON.stringify({body:input.value,id:draft})});if(!r.ok)throw Error('Could not save. Your task is still here. Try again.');if(disposed)return;input.value='';draft=null;lastSync=Date.now();await load();$('#note-list').scrollTo({top:0,behavior:'smooth'});input.disabled=false;input.focus();}catch(e){showError(e.message);}finally{busy=false;if(!disposed){controls();render();}}}
- async function foldDeletedNote(li){
-  if(!li.animate)return;
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,height=li.getBoundingClientRect().height;
-  li.style.overflow='hidden';li.style.transformOrigin='top center';
-  const frames=reduced?[{opacity:1},{opacity:0}]:[
-   {height:height+'px',opacity:1,transform:'perspective(700px) rotateX(0deg)'},
-   {height:height*.86+'px',opacity:.9,transform:'perspective(700px) rotateX(-25deg)',offset:.35},
-   {height:height*.35+'px',opacity:.55,transform:'perspective(700px) rotateX(-65deg)',offset:.75},
-   {height:'0px',opacity:0,transform:'perspective(700px) rotateX(-90deg)'}
-  ];
-  const animation=li.animate(frames,{duration:reduced?90:matchMedia('(min-width:761px)').matches?325:210,easing:'cubic-bezier(.4,0,.65,1)',fill:'forwards'});
-  deleteAnimations.add(animation);try{await animation.finished;}catch{}finally{deleteAnimations.delete(animation);}
- }
+const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
+const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
+const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric'});
+const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const dateOf=day=>new Date(day+'T12:00:00');
+const hourLabel=slot=>String(slot>>1).padStart(2,'0')+':'+(slot%2?'30':'00');
+const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
+const today=()=>localDay(new Date());
 
- async function act(event){const button=event.target.closest('button'),li=button?.closest('li');if(!li)return;if(button.classList.contains('order-notes'))return beginOrder();const id=li.dataset.id;if(extending.has(id)||orderUntil||savingOrder)return;const extra=button.dataset.day==='1',scheduled=occurrences(schedules,Date.now()+offset,adjustments).find(n=>n.id===id);if(!button.classList.contains('delete')&&!extra)return;if(!extra&&!await confirmDelete('MARK THIS TASK AS COMPLETED?',confirmController.signal,'Complete'))return;if(disposed)return;if(!extra)deleting.add(id);extending.add(id);render();try{const r=await request(scheduled?'/api/eternal':extra?'/api/notes':'/api/notes?id='+encodeURIComponent(id),scheduled?{method:'PATCH',body:JSON.stringify(extra?{id:scheduled.eternalId,occurrenceId:id,days:1}:{id:scheduled.eternalId,dismiss:true,occurrenceId:id,completedOn:localDay(new Date(Date.now()+offset))})}:extra?{method:'PATCH',body:JSON.stringify({id,days:1})}:{method:'DELETE'});const result=await r.json();if(!r.ok)throw Error(result.error||'Could not save. Try again.');if(disposed)return;if(!extra)await foldDeletedNote(li);if(disposed)return;lastSync=Date.now();if(scheduled)await load();else if(extra){offset=result.serverNow-Date.now();notes=notes.map(n=>n.id===id?{...n,expiresAt:result.expiresAt}:n);}else notes=notes.filter(n=>n.id!==id);showError();}catch(e){showError(e.message);}finally{deleting.delete(id);extending.delete(id);if(!disposed)render();}}
- input.addEventListener('input',()=>{draft=null;controls();});input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send();}});$('.composer-wrap>form').addEventListener('submit',e=>{e.preventDefault();send();});list.addEventListener('click',act);
- list.addEventListener('click',selectNote);list.addEventListener('keydown',selectNote);
- let refreshPending=false;const refresh=()=>{if(visible&&!document.hidden&&!refreshPending){refreshPending=true;load().finally(()=>{refreshPending=false;});}},visibility=event=>{visible=event.detail;if(visible){render();refresh();}};document.addEventListener('visibilitychange',refresh);window.addEventListener('focus',refresh);window.addEventListener('temponotes-visibility',visibility);const sync=setInterval(refresh,10000),clock=setInterval(tick,1000);render();load();
- return ()=>{disposed=true;for(const animation of deleteAnimations)animation.cancel();deleteAnimations.clear();deleting.clear();confirmController.abort();clearTimeout(orderTimer);eternal.dispose();stopLocked();clearInterval(sync);clearInterval(clock);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('focus',refresh);window.removeEventListener('temponotes-visibility',visibility);root.replaceChildren();nodes.clear();notes=[];schedules=[];};
+const button=(label,cls)=>Object.assign(document.createElement('button'),{type:'button',textContent:label,className:cls});
+const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className:cls});
+
+export function mount(root,request,{visible=true,locked,calendar}={}){
+ root.innerHTML=`
+ <div class="temponote-workspace notes-only task-calendar"><main class="app">
+  <header class="header"><h1>TEMPOTASKS</h1></header>
+  <div class="calendar-controls">
+   <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>
+   <label class="sr-only" for="calendar-date">Choose calendar date</label><input id="calendar-date" type="date">
+   <button type="button" class="calendar-next" aria-label="Next week">›</button>
+  </div>
+  <div class="calendar-dates" aria-label="Days of the week"></div>
+  <div class="calendar-scroll" tabindex="0" aria-label="30-minute time slots"><div class="calendar-grid"></div></div>
+  <section class="calendar-eternal" aria-labelledby="calendar-eternal-title">
+   <h2 id="calendar-eternal-title">Eternal Tasks</h2>
+   <p class="calendar-hint">Drag a task to a free time on its day, or select it and then select a time.</p>
+   <div class="calendar-trays"></div>
+  </section>
+  <footer class="composer"><div class="composer-wrap"><div class="composer-top"><div class="note-tools"></div></div>
+   <form class="calendar-compose"><div class="calendar-write"><label class="sr-only" for="note">Write a task</label>
+    <textarea id="note" maxlength="10000" placeholder="Write a task…" rows="2"></textarea>
+    <small class="calendar-destination" aria-live="polite"></small></div>
+    <button class="send" type="submit" disabled aria-label="Add task to calendar">↑</button>
+   </form>
+   <p class="calendar-message" role="status" hidden></p>
+  </div></footer>
+  <dialog class="delete-confirm calendar-details" aria-labelledby="calendar-details-title">
+   <h2 id="calendar-details-title"></h2><p></p><div>
+   <button type="button" data-action="close">CLOSE</button>
+   <button type="button" data-action="move">MOVE</button>
+   <button type="button" data-action="remove">REMOVE</button>
+   <button type="button" data-action="complete">COMPLETE</button>
+   </div>
+  </dialog>
+ </main></div>`;
+ const $=s=>root.querySelector(s),dateInput=$('#calendar-date'),head=$('.calendar-dates'),grid=$('.calendar-grid'),scroller=$('.calendar-scroll'),trays=$('.calendar-trays');
+ const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
+ const controller=new AbortController(),options={signal:controller.signal};
+ let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,pending=null,viewing=null,drag=null,touch=null,raf=0,paint=0,ignoreTouchClick=0,busy=false,disposed=false,syncing=false;
+ const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:refresh});
+ const stopLocked=locked?mountLocked(root,locked):()=>{};
+ function say(text=''){message.textContent=text;message.hidden=!text;}
+ function controls(){
+  const allowed=target&&slots.has(target.day)&&!slots.get(target.day)[target.slot];
+  send.disabled=busy||!allowed||!input.value.trim();
+  destination.textContent=allowed?dateTime(target.day,target.slot):'Select a free 30-minute slot';
+ }
+ function recurring(day){
+  return schedules.filter(t=>t.days.includes(dateOf(day).getDay())&&localDay(new Date(t.createdAt))<=day&&t.dismissedOn!==day);
+ }
+ function update(){
+  if(disposed||drag||touch)return;
+  head.replaceChildren();grid.replaceChildren();trays.replaceChildren();
+  for(const day of days){
+   const active=day===selectedDay,heading=button(weekday.format(dateOf(day)),'calendar-day');
+   heading.dataset.day=day;heading.setAttribute('aria-pressed',String(active));if(day===today())heading.setAttribute('aria-current','date');head.append(heading);
+   const column=part('calendar-column');column.classList.toggle('calendar-active-day',active);
+   column.setAttribute('aria-label',dateLabel.format(dateOf(day)));
+   const tray=part('calendar-tray');tray.classList.toggle('calendar-active-day',active);
+   const entries=slots.get(day),due=recurring(day),scheduled=new Set();
+   for(let slot=0;slot<48;slot++){
+    const stored=entries?.[slot],task=stored?.eternal?due.find(t=>t.id===stored.id):null;
+    const entry=stored;
+    const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
+    if(entry){cell.classList.add('calendar-filled');scheduled.add(entry.id);}
+    cell.classList.toggle('calendar-selected',target?.day===day&&target?.slot===slot);
+    cell.disabled=!entries;
+    const time=part('calendar-time','span');time.textContent=hourLabel(slot);
+    const title=part('calendar-entry','span');title.textContent=task?.body||entry?.body||'';
+    cell.setAttribute('aria-label',dateTime(day,slot)+(title.textContent?', '+title.textContent:', free'));
+    cell.append(time,title);column.append(cell);
+   }
+   for(const task of due){
+    if(scheduled.has(task.id))continue;
+    const chip=button(task.body,'calendar-chip');chip.dataset.day=day;chip.dataset.eternal=task.id;chip.draggable=true;
+    chip.setAttribute('aria-pressed',String(pending?.day===day&&pending.entry.id===task.id));chip.title=task.body;tray.append(chip);
+   }
+   if(!tray.childElementCount)tray.textContent='—';
+   grid.append(column);trays.append(tray);
+  }
+  controls();
+ }
+ function queueUpdate(){if(!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
+ function chooseDay(day){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
+  selectedDay=day;dateInput.value=day;
+  const start=weekOf(day);
+  if(start!==week){
+   week=start;pending=target=null;unwatch.forEach(stop=>stop());slots=new Map();days=Array.from({length:7},(_,i)=>shift(week,i));
+   unwatch=days.map(key=>calendar.watch(key,value=>{if(week!==start||disposed)return;slots.set(key,value);queueUpdate();},()=>{if(week===start&&!disposed)say('Could not load time slots.');}));
+  }
+  update();
+ }
+ async function refresh(){
+  if(syncing||disposed)return;syncing=true;
+  try{
+   const r=await request('/api/notes'),data=await r.json();if(!r.ok)throw Error(data.error);
+   if(disposed)return;schedules=data.eternalNotes||[];eternal.render();update();
+  }catch(error){if(!disposed)say(error.message||'Could not load Eternal Tasks.');}
+  finally{syncing=false;}
+ }
+ async function save(day,change){
+  if(busy||disposed)return false;
+  busy=true;controls();say();
+  try{await calendar.save(day,change);return true;}
+  catch(error){if(!disposed)say(error.message||'Could not save your task.');return false;}
+  finally{busy=false;if(!disposed)controls();}
+ }
+ function entryFor(chip){return {day:chip.dataset.day,entry:{id:chip.dataset.eternal,eternal:true,body:chip.textContent}};}
+ function cellAt(x,y){return document.elementFromPoint(x,y)?.closest('.calendar-slot');}
+ function canDrop(item,cell){return cell&&!cell.disabled&&item?.day===cell.dataset.day&&!slots.get(item.day)?.[cell.dataset.slot];}
+ async function place(item,cell){
+  if(!canDrop(item,cell)){say('Choose a free slot on the same day.');return;}
+  if(await save(item.day,{entry:item.entry,from:item.from??null,to:Number(cell.dataset.slot)})&&!disposed){pending=null;update();}
+ }
+ function inspect(day,slot,entry){
+  viewing={day,slot,entry};
+  dialog.querySelector('h2').textContent=dateTime(day,slot);
+  dialog.querySelector('p').textContent=(entry.eternal&&recurring(day).find(t=>t.id===entry.id)?.body)||entry.body;
+  dialog.querySelector('[data-action="complete"]').hidden=entry.eternal&&(day!==today()||!recurring(day).some(t=>t.id===entry.id));
+  dialog.querySelector('[data-action="remove"]').textContent=entry.eternal?'UNSCHEDULE':'REMOVE';
+  dialog.showModal();
+ }
+ dateInput.addEventListener('change',()=>chooseDay(dateInput.value));
+ $('.calendar-prev').onclick=()=>chooseDay(shift(selectedDay,-7));
+ $('.calendar-next').onclick=()=>chooseDay(shift(selectedDay,7));
+ head.onclick=event=>{const day=event.target.closest('button')?.dataset.day;if(day)chooseDay(day);};
+ grid.onclick=event=>{
+  const cell=event.target.closest('.calendar-slot');if(!cell)return;
+  if(pending){void place(pending,cell);return;}
+  const {day,slot}=cell.dataset;const entry=slots.get(day)?.[slot];
+  if(entry&&cell.classList.contains('calendar-filled'))inspect(day,Number(slot),entry);
+  else{
+   target={day,slot:Number(slot)};
+   grid.querySelector('.calendar-selected')?.classList.remove('calendar-selected');cell.classList.add('calendar-selected');
+   say();controls();input.focus({preventScroll:true});
+  }
+ };
+ function selectChip(chip){
+  const next=entryFor(chip);pending=pending?.day===next.day&&pending.entry.id===next.entry.id?null:next;
+  say(pending?'Select a free slot on '+dateLabel.format(dateOf(next.day))+'.':'');
+  for(const node of trays.querySelectorAll('.calendar-chip'))node.setAttribute('aria-pressed',String(!!pending&&node===chip));
+ }
+ trays.onclick=event=>{const chip=event.target.closest('.calendar-chip');if(chip&&!touch&&performance.now()>=ignoreTouchClick)selectChip(chip);};
+ trays.ondragstart=event=>{
+  const chip=event.target.closest('.calendar-chip');if(!chip||touch){event.preventDefault();return;}
+  drag=entryFor(chip);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',chip.textContent);
+ };
+ function highlight(cell){grid.querySelector('.calendar-drop')?.classList.remove('calendar-drop');cell?.classList.add('calendar-drop');}
+ grid.ondragover=event=>{const cell=event.target.closest('.calendar-slot');if(canDrop(drag,cell)){event.preventDefault();event.dataTransfer.dropEffect='move';highlight(cell);}else highlight(null);};
+ grid.ondragleave=event=>{if(!grid.contains(event.relatedTarget))highlight(null);};
+ grid.ondrop=event=>{if(!drag)return;event.preventDefault();const item=drag;drag=null;highlight(null);void place(item,event.target.closest('.calendar-slot'));};
+ trays.ondragend=()=>{drag=null;highlight(null);update();};
+ function scrollDrag(){
+  if(!touch?.ghost)return;
+  const bounds=scroller.getBoundingClientRect();
+  if(touch.y<bounds.top+24&&touch.y>=bounds.top-35)scroller.scrollTop-=8;
+  if(touch.y>bounds.bottom-24&&touch.y<=bounds.bottom+35)scroller.scrollTop+=8;
+  const cell=cellAt(touch.x,touch.y);highlight(canDrop(touch.item,cell)?cell:null);
+  raf=requestAnimationFrame(scrollDrag);
+ }
+ trays.onpointerdown=event=>{
+  const chip=event.target.closest('.calendar-chip');if(!chip||event.pointerType!=='touch'||touch)return;
+  chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item:entryFor(chip),x:event.clientX,y:event.clientY};
+ };
+ trays.onpointermove=event=>{
+  if(touch?.id!==event.pointerId)return;
+  if(!touch.ghost&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<7)return;
+  if(!touch.ghost){touch.ghost=part('calendar-ghost');touch.ghost.textContent=touch.chip.textContent;document.body.append(touch.ghost);raf=requestAnimationFrame(scrollDrag);}
+  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+touch.y+'px)';
+ };
+ function endTouch(event){
+  if(touch?.id!==event.pointerId)return;
+  const dragTouch=touch;touch=null;cancelAnimationFrame(raf);highlight(null);
+  if(!dragTouch.ghost)return;
+  dragTouch.ghost.remove();
+  // Ignore the synthetic click that follows a drag on some touch browsers.
+  ignoreTouchClick=performance.now()+350;
+  queueUpdate();
+  if(event.type==='pointerup')void place(dragTouch.item,cellAt(event.clientX,event.clientY));
+ }
+ trays.onpointerup=trays.onpointercancel=endTouch;
+ dialog.onclick=async event=>{
+  const action=event.target.closest('[data-action]')?.dataset.action;if(!action||!viewing)return;
+  const {day,slot,entry}=viewing;dialog.close();
+  if(action==='close')return;
+  if(action==='move'){pending={day,from:slot,entry};say('Choose a new free time on '+dateLabel.format(dateOf(day))+'.');return;}
+  if(action==='complete'&&entry.eternal){
+   const id=entry.id;
+   const response=await request('/api/eternal',{method:'PATCH',body:JSON.stringify({id,dismiss:true,occurrenceId:'eternal:'+id+':'+day,completedOn:day})});
+   if(!response.ok){say((await response.json()).error||'Could not complete the task.');return;}
+   await refresh();
+  }
+  await save(day,{entry,from:slot});
+ };
+ input.oninput=controls;
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();input.form.requestSubmit();}};
+ input.form.onsubmit=async event=>{
+  event.preventDefault();const body=input.value.trim();if(send.disabled||!body||!target)return;
+  const success=await save(target.day,{entry:{id:crypto.randomUUID(),body},to:target.slot});
+  if(success&&!disposed&&input.value.trim()===body){input.value='';target=null;update();}
+ };
+ const reload=()=>{if(visible&&!document.hidden)void refresh();};
+ window.addEventListener('focus',reload,options);
+ window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;reload();},options);
+ document.addEventListener('visibilitychange',reload,options);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending&&!dialog.open){pending=null;say();update();}},options);
+ chooseDay(selectedDay);scroller.scrollTop=grid.querySelector('[data-slot="16"]')?.offsetTop||0;
+ void refresh();const sync=setInterval(()=>{if(!drag&&!touch&&!dialog.open)reload();},30000);
+ return ()=>{disposed=true;clearInterval(sync);cancelAnimationFrame(raf);cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }

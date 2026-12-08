@@ -147,7 +147,9 @@ svg .bmi-axis-heading{font-size:13px}
 svg .bmi-latest-label{fill:#ffae61;font-size:13px}
 svg .bmi-extreme-label{fill:#ffae61;font-size:8px}
 svg .weight-extreme-label{fill:#b1efcb;font-size:8px}
-.log-chart :is(.bmi-latest-label,.bmi-extreme-label,.weight-extreme-label){stroke:var(--plot-face);paint-order:stroke;stroke-width:4px;stroke-linejoin:round}
+svg .chart-date-value{font-size:10px;fill:#d7f4e3}
+svg .bmi-date-value{fill:#ffae61}
+.log-chart :is(.bmi-latest-label,.bmi-extreme-label,.weight-extreme-label,.chart-date-value){stroke:var(--plot-face);paint-order:stroke;stroke-width:4px;stroke-linejoin:round}
 
 #goals-panel{margin:28px 0 36px}
 #goals-panel > .log-divider{margin-top:0;margin-bottom:24px}
