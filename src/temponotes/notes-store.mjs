@@ -9,16 +9,32 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   const time=()=>now()+offset;
   const reference=id=>doc(db,'users',uid,'temponotes',id);
   const permanent=id=>doc(db,'users',uid,'eternalNotes',id);
+  const scheduleListeners=new Set();
+  const schedules=()=>[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown'}));
+  let scheduleQueued=false;
+  function notifySchedules(){
+    if(scheduleQueued||!scheduleListeners.size)return;
+    scheduleQueued=true;queueMicrotask(()=>{
+      scheduleQueued=false;
+      if(disposed||auth.currentUser?.uid!==uid)return;
+      const current=schedules();for(const fn of scheduleListeners)fn(current);
+    });
+  }
   check();
   const colorRef=doc(db,'users',uid,'progress','eternal-note-colors');
   const readColors=s=>{try{const v=JSON.parse(s.data().value);return Object.fromEntries(Object.entries(v).filter(([id,c])=>validId(id)&&Object.hasOwn(noteColors,c)));}catch{return {};}};
-  const stopColors=onSnapshot(colorRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)colors=readColors(s);},()=>{});
-  const firstColors=getDoc(colorRef).then(s=>{check();colors=readColors(s);});
+  let colorsReady;
+  const firstCalendarColors=new Promise(resolve=>{colorsReady=resolve;});
+  const stopColors=onSnapshot(colorRef,{includeMetadataChanges:true},s=>{
+    if(disposed||auth.currentUser?.uid!==uid||s.metadata?.hasPendingWrites)return;
+    colors=readColors(s);if(!s.metadata?.fromCache)colorsReady();notifySchedules();
+  },colorsReady);
+  const firstColors=calendarOnly?firstCalendarColors:getDoc(colorRef).then(s=>{check();colors=readColors(s);});
   const historyRef=doc(db,'users',uid,'progress','eternal-task-completion');
   const readHistory=s=>s.exists()?JSON.parse(s.data().value):{};
   let histories={};
-  const stopHistory=onSnapshot(historyRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)histories=readHistory(s);},()=>{});
-  const firstHistory=getDoc(historyRef).then(s=>{check();histories=readHistory(s);});
+  const stopHistory=calendarOnly?()=>{}:onSnapshot(historyRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)histories=readHistory(s);},()=>{});
+  const firstHistory=calendarOnly?null:getDoc(historyRef).then(s=>{check();histories=readHistory(s);});
   function saveHistory(tx,snapshot,id,record){
     const value=readHistory(snapshot);
     if(record)value[id]=record;else delete value[id];
@@ -36,17 +52,17 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   const firstOrder=calendarOnly?null:getDoc(orderRef).then(s=>{check();noteOrder=readOrder(s);});
   const adjustmentsRef=doc(db,'users',uid,'progress','eternal-note-times');
   const readAdjustments=s=>{try{return s.exists()?JSON.parse(s.data().value):{};}catch{return {};}};
-  const stopAdjustments=onSnapshot(adjustmentsRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)adjustments=readAdjustments(s);},()=>{});
-  const firstAdjustments=getDoc(adjustmentsRef).then(s=>{check();adjustments=readAdjustments(s);});
+  const stopAdjustments=calendarOnly?()=>{}:onSnapshot(adjustmentsRef,{includeMetadataChanges:true},s=>{if(!disposed&&auth.currentUser?.uid===uid)adjustments=readAdjustments(s);},()=>{});
+  const firstAdjustments=calendarOnly?null:getDoc(adjustmentsRef).then(s=>{check();adjustments=readAdjustments(s);});
   check();
   const clock=doc(db,'users',uid,'temponotesMeta','clock');
-  const syncClock=(async()=>{
+  async function syncClock(){
     await setDoc(clock,{serverNow:serverTimestamp()});
     const stamp=(await getDoc(clock)).data()?.serverNow;
     check();
     if(!stamp?.toMillis)throw Error('Could not sync the clock. Please refresh.');
     offset=Math.round(stamp.toMillis())-now();
-  })();
+  }
   let firstResolve,firstReject;
   const first=new Promise((resolve,reject)=>{firstResolve=resolve;firstReject=reject;});
   const stop=calendarOnly?()=>{}:onSnapshot(collection(db,'users',uid,'temponotes'),{includeMetadataChanges:true},snapshot=>{
@@ -58,12 +74,12 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   let eternalResolve,eternalReject;
   const firstEternal=new Promise((resolve,reject)=>{eternalResolve=resolve;eternalReject=reject;});
   const stopEternal=onSnapshot(collection(db,'users',uid,'eternalNotes'),{includeMetadataChanges:true},snapshot=>{
-    if(disposed||auth.currentUser?.uid!==uid)return;eternal=new Map(snapshot.docs.map(d=>[d.id,{id:d.id,...d.data()}]));eternalError=null;if(snapshot.metadata?.fromCache!==true)eternalResolve();
+    if(disposed||auth.currentUser?.uid!==uid)return;eternal=new Map(snapshot.docs.map(d=>[d.id,{id:d.id,...d.data()}]));eternalError=null;if(snapshot.metadata?.fromCache!==true)eternalResolve();notifySchedules();
   },error=>{eternalError=error;eternalReject(error);});
   let abortReject;const aborted=new Promise((resolve,reject)=>{abortReject=reject;});
   const cancel=()=>{disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();notes.clear();eternal.clear();abortReject(Error('Account changed.'));};
   signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
-  try{await Promise.race([Promise.all([first,firstEternal,syncClock,firstAdjustments,firstOrder,firstColors,firstHistory]),aborted]);check();}catch(error){stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);throw error;}
+  try{await Promise.race([Promise.all([first,firstEternal,calendarOnly?null:syncClock(),firstAdjustments,firstOrder,firstColors,firstHistory]),aborted]);check();}catch(error){stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);throw error;}
   const cleaning=new Set();
   async function request(url,options={}){
     try{
@@ -92,7 +108,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
             check();const history=await tx.get(historyRef);check();
             tx.delete(permanent(id));
             if(readHistory(history)[id])saveHistory(tx,history,id,null);
-          });check();eternal.delete(id);return Response.json({ok:true});
+          });check();eternal.delete(id);notifySchedules();return Response.json({ok:true});
         }
         const {id,body,days,dismiss,occurrenceId,completedOn,color}=JSON.parse(options.body||'{}');
         if(!validId(id))throw Error('Invalid task.');
@@ -114,6 +130,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
           check();const old=eternal.get(id);if(old)eternal.set(id,{...old,dismissedOn});return Response.json({ok:true});
         }
         if(!['POST','PATCH'].includes(method)||!validSchedule(body,days)||(color!==undefined&&!Object.hasOwn(noteColors,color)))throw Error('Invalid task or weekdays.');
+        if(calendarOnly&&method==='POST')await syncClock();
         const saved=await runTransaction(db,async tx=>{
           check();const r=permanent(id),s=await tx.get(r),colorState=await tx.get(colorRef);check();
           if(method==='POST'&&s.exists())return {id,...s.data()};
@@ -124,7 +141,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
           }
           const value=s.exists()?{...s.data(),body:body.trim(),days:[...days].sort()}:{body:body.trim(),days:[...days].sort(),createdAt:time(),dismissedOn:''};
           tx.set(r,value);if(color!==undefined){const nextColors=readColors(colorState);nextColors[id]=color;tx.set(colorRef,{value:JSON.stringify(nextColors),version:1,revision:(colorState.exists()?colorState.data().revision:0)+1,updatedAt:serverTimestamp()});}return {id,...value};
-        });check();if(color!==undefined)colors={...colors,[id]:color};eternal.set(id,saved);return Response.json({ok:true});
+        });check();if(color!==undefined)colors={...colors,[id]:color};eternal.set(id,saved);notifySchedules();return Response.json({ok:true});
       }
       if(method==='GET'){
         // Keep existing active notes, aligning old hour-based deadlines to midnight.
@@ -173,6 +190,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
       throw Error('Invalid request.');
     }catch(error){return Response.json({error:error.message||'Could not sync tasks.'},{status:400});}
   }
-  return {request,dispose(){disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);notes.clear();eternal.clear();}};
+  return {request,subscribeSchedules(fn){check();scheduleListeners.add(fn);fn(schedules());return()=>scheduleListeners.delete(fn);},
+    dispose(){disposed=true;stop();stopEternal();stopAdjustments();stopOrder();stopColors();stopHistory();signal?.removeEventListener('abort',cancel);notes.clear();eternal.clear();scheduleListeners.clear();}};
 }
 function validId(id){return typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);}

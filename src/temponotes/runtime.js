@@ -25,11 +25,17 @@ onAuthStateChanged(auth,async user=>{
   try{
     const pending=createNotesStore({auth,db,sdk,uid:user.uid,signal:loading.signal,calendarOnly:true});
     lockedStore=createLockedStore({auth,db,sdk,uid:user.uid});
+    const calendar=createCalendarStore({auth,db,sdk,uid:user.uid});
+    dispose=()=>calendar.dispose();
+    const watchSchedules=listener=>{
+      let active=true,stop=()=>{};
+      void pending.then(store=>{if(active)stop=store.subscribeSchedules(listener);},()=>{});
+      return()=>{active=false;stop();};
+    };
+    unmount=mount(root,(...args)=>pending.then(store=>store.request(...args)),{visible:window.parent===window||!window.frameElement?.hidden,locked:lockedStore,calendar,watchSchedules});
+    navigation.hidden=false;
     const store=await pending;
     if(current!==generation){store.dispose();return;}
-    const calendar=createCalendarStore({auth,db,sdk,uid:user.uid});
     dispose=()=>{calendar.dispose();store.dispose();};
-    unmount=mount(root,store.request,{visible:window.parent===window||!window.frameElement?.hidden,locked:lockedStore,calendar});
-    navigation.hidden=false;
   }catch(error){if(current!==generation)return;unmount();lockedStore?.dispose();lockedStore=null;dispose();dispose=()=>{};gate.hidden=false;navigation.hidden=false;status.hidden=false;status.textContent='Could not load your tasks. Refresh to try again.';}
 });

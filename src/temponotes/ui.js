@@ -26,7 +26,7 @@ const colorOptions=Object.entries(palette).map(([id,[label]])=>`<option value="$
 const button=(label,cls)=>Object.assign(document.createElement('button'),{type:'button',textContent:label,className:cls});
 const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className:cls});
 
-export function mount(root,request,{visible=true,locked,calendar}={}){
+export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
   <header class="header"><h1>TEMPOTASKS</h1></header>
@@ -65,24 +65,38 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
  const overlap=$('.calendar-overlap'),overlapList=overlap.querySelector('ul');
  const controller=new AbortController(),options={signal:controller.signal};
- let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,pending=null,viewing=null,drag=null,touch=null,resize=null,raf=0,paint=0,ignoreTouchClick=0,busy=false,disposed=false,syncing=false;
- const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:refresh,colors:palette,defaultColor});
+ let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,pending=null,viewing=null,drag=null,touch=null,resize=null,raf=0,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
+ const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(root,locked):()=>{};
  const composeColor=$('#task-color'),entryColor=$('.calendar-entry-color');composeColor.value=defaultColor;
  const hours=part('calendar-hours');
  hours.setAttribute('aria-hidden','true');
- for(let slot=0;slot<SLOTS_PER_DAY;slot++){
+ for(let slot=0;slot<=SLOTS_PER_DAY;slot++){
   const tick=part('calendar-tick'),label=document.createElement('span');
-  label.textContent=hourLabel(slot);tick.append(label);hours.append(tick);
+  label.textContent=hourLabel(slot%SLOTS_PER_DAY);tick.append(label);hours.append(tick);
  }
  const clock=part('calendar-gutter');clock.textContent='TIME';
+ let clockTimer,markedDay,markedSlot=-1;
+ function markCurrentTime(){
+  clearTimeout(clockTimer);
+  if(disposed||!visible||document.hidden)return;
+  const now=new Date(),date=localDay(now),slot=now.getHours()*2+Math.floor(now.getMinutes()/30);
+  if(markedSlot!==slot){
+   if(markedSlot>=0)for(const edge of [markedSlot,markedSlot+1])hours.children[edge].classList.remove('calendar-current-tick');
+   for(const edge of [slot,slot+1])hours.children[edge].classList.add('calendar-current-tick');
+   markedSlot=slot;
+  }
+  if(markedDay!==date){markedDay=date;queueUpdate();}
+  const elapsed=((now.getMinutes()%30)*60+now.getSeconds())*1000+now.getMilliseconds();
+  clockTimer=setTimeout(markCurrentTime,1800000-elapsed+50);
+ }
  function say(text=''){
   const alert=$('.calendar-editor-error');alert.textContent=editor.open?text:'';alert.hidden=!alert.textContent;
   message.textContent=editor.open?'':text;message.hidden=!message.textContent;
  }
  function controls(){
   const allowed=loadedSchedules&&target&&displayed.has(target.day)&&!displayed.get(target.day)[target.slot];
-  send.disabled=busy||!allowed||!input.value.trim();
+  send.disabled=creating||!allowed||!input.value.trim();
   destination.textContent=allowed?dateTime(target.day,target.slot):'Select a free 30-minute slot';
  }
  function recurring(day){
@@ -90,26 +104,46 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
    .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))
    .map(t=>({id:t.id,body:t.body,eternal:true,origin:day}));
  }
- let displayed=new Map(),initialScroll=true;
+ const displayed=new Map(),columns=new Map(),headings=new Map(),dirty=new Set(),dueByDay=new Map();
+ let initialScroll=true;
+ function dueOn(day){
+  if(!dueByDay.has(day))dueByDay.set(day,recurring(day));
+  return dueByDay.get(day);
+ }
  function scrollToTasks(){
   const entries=displayed.get(selectedDay);
   if(!entries||!loadedSchedules||!initialScroll)return;
   const slot=Object.keys(entries)[0]??16,cell=grid.querySelector(`.calendar-active-day [data-slot="${slot}"]`);
   if(cell){scroller.scrollTop=Math.max(0,cell.offsetTop-6);initialScroll=false;}
  }
- function update(){
-  if(disposed||drag||touch||resize)return;
-  head.replaceChildren(clock);grid.replaceChildren(hours);displayed=new Map();
+ function mountWeek(){
+  const headers=document.createDocumentFragment(),body=document.createDocumentFragment();
+  columns.clear();headings.clear();dirty.clear();displayed.clear();dueByDay.clear();
+  headers.append(clock);body.append(hours);
   for(const day of days){
-   const active=day===selectedDay,heading=button('','calendar-day');
+   const heading=button('','calendar-day');
    for(const {type,value} of weekday.formatToParts(dateOf(day))){
     if(type==='weekday'||type==='day'){const label=part(type==='day'?'calendar-date-number':'calendar-weekday','span');label.textContent=value;heading.append(label);}
    }
    heading.setAttribute('aria-label',weekday.format(dateOf(day)));
-   heading.dataset.day=day;heading.setAttribute('aria-pressed',String(active));if(day===today())heading.setAttribute('aria-current','date');head.append(heading);
-   const column=part('calendar-column');column.classList.toggle('calendar-active-day',active);
-   column.setAttribute('aria-label',dateLabel.format(dateOf(day)));
-   const saved=slots.get(day),entries=saved?daySlots(saved,recurring(day),day):null;
+   heading.dataset.day=day;headings.set(day,heading);headers.append(heading);
+   const column=part('calendar-column'),label=dateLabel.format(dateOf(day));
+   column.setAttribute('aria-label',label);columns.set(day,{column,label});body.append(column);dirty.add(day);
+  }
+  head.replaceChildren(headers);grid.replaceChildren(body);
+ }
+ function update(){
+  if(disposed||drag||touch||resize)return;
+  const current=today();
+  for(const [day,heading] of headings){
+   const active=day===selectedDay;
+   heading.setAttribute('aria-pressed',String(active));
+   if(day===current)heading.setAttribute('aria-current','date');else heading.removeAttribute('aria-current');
+   columns.get(day).column.classList.toggle('calendar-active-day',active);
+  }
+  for(const day of dirty){
+   const {column,label}=columns.get(day),fragment=document.createDocumentFragment();
+   const saved=slots.get(day),entries=saved?daySlots(saved,dueOn(day),day):null;
    if(entries)displayed.set(day,entries);
    for(let slot=0;slot<SLOTS_PER_DAY;){
     const records=entries?.[slot],stack=records?.length>1,entry=records?.[0]?.entry;
@@ -117,6 +151,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
     let rows=1;
     if(records)while(slot+rows<SLOTS_PER_DAY&&entries[slot+rows]?.length===records.length&&records.every((r,i)=>r===entries[slot+rows][i]))rows++;
     const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
+    if(slot%2===0)cell.dataset.hour='';
     if(entry){
      cell.classList.add('calendar-filled');cell.classList.toggle('calendar-stack',stack);cell.draggable=!stack;
      cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);
@@ -128,12 +163,14 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
     }
     cell.classList.toggle('calendar-selected',target?.day===day&&target?.slot===slot);
     cell.disabled=!entries||!loadedSchedules;
-    const title=part('calendar-entry','span');title.textContent=stack?records.length+' tasks':task?.body||entry?.body||'';
-    cell.setAttribute('aria-label',dateTime(day,slot)+(title.textContent?', '+title.textContent:', free'));
-    cell.append(title);column.append(cell);slot+=rows;
+    const text=stack?records.length+' tasks':task?.body||entry?.body||'';
+    cell.setAttribute('aria-label',label+' · '+hourLabel(slot)+(text?', '+text:', free'));
+    if(text){const title=part('calendar-entry','span');title.textContent=text;cell.append(title);}
+    fragment.append(cell);slot+=rows;
    }
-   grid.append(column);
+   column.replaceChildren(fragment);
   }
+  dirty.clear();
   controls();scrollToTasks();
  }
  function queueUpdate(){if(!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
@@ -143,31 +180,32 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   selectedDay=day;dateInput.value=day;
   const start=weekOf(day);
   if(start!==week){
-   week=start;target=null;unwatch.forEach(stop=>stop());slots=new Map();days=Array.from({length:7},(_,i)=>shift(week,i));
-   unwatch=days.map(key=>calendar.watch(key,value=>{if(week!==start||disposed)return;slots.set(key,value);queueUpdate();},()=>{if(week===start&&!disposed)say('Could not load time slots.');}));
+   week=start;target=null;unwatch.forEach(stop=>stop());slots=new Map();days=Array.from({length:7},(_,i)=>shift(week,i));mountWeek();
+   unwatch=days.map(key=>calendar.watch(key,value=>{if(week!==start||disposed)return;slots.set(key,value);dirty.add(key);queueUpdate();},()=>{if(week===start&&!disposed)say('Could not load time slots.');}));
   }
   update();
  }
  let loadedSchedules=false;
+ function setSchedules(next){
+  if(disposed||(loadedSchedules&&JSON.stringify(schedules)===JSON.stringify(next)))return;
+  loadedSchedules=true;schedules=next;dueByDay.clear();days.forEach(day=>dirty.add(day));eternal.render();queueUpdate();
+ }
  async function refresh(){
   if(syncing||disposed)return;syncing=true;
   try{
    const r=await request('/api/notes'),data=await r.json();if(!r.ok)throw Error(data.error);
-   if(disposed)return;const next=data.eternalNotes||[];
-   const changed=!loadedSchedules||JSON.stringify(schedules)!==JSON.stringify(next);
-   loadedSchedules=true;if(changed){schedules=next;eternal.render();update();}
+   setSchedules(data.eternalNotes||[]);
   }catch(error){if(!disposed)say(error.message||'Could not load Permanent Tasks.');}
   finally{syncing=false;}
  }
  async function save(change){
-  if(busy||disposed)return false;
-  busy=true;controls();say();
+  if(disposed)return false;
+  say();
   try{
-   const due=Object.fromEntries([change.from?.day,change.to?.day].filter(Boolean).map(day=>[day,recurring(day)]));
+   const due=Object.fromEntries([change.from?.day,change.to?.day].filter(Boolean).map(day=>[day,dueOn(day)]));
    await calendar.save({...change,due});return true;
   }
   catch(error){if(!disposed)say(error.message||'Could not save your task.');return false;}
-  finally{busy=false;if(!disposed)controls();}
  }
  function point(cell,y){
   if(y===undefined)return {day:cell.dataset.day,slot:Number(cell.dataset.slot)};
@@ -184,7 +222,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   if(!canDrop(item,cell,y)){say('Choose a time within the same day.');return;}
   const to=point(cell,y);
   if(to.day===item.from.day&&to.slot===item.from.slot){pending=null;say();return;}
-  if(await save({...item,to})&&!disposed){pending=null;update();}
+  pending=null;await save({...item,to});
  }
  function inspect(day,slot,entry){
   viewing={day,slot,entry};
@@ -192,9 +230,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   dialog.querySelector('p').textContent=(entry.eternal&&schedules.find(t=>t.id===entry.id)?.body)||entry.body;
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="complete"]').hidden=!!entry.eternal;
-  const remove=dialog.querySelector('[data-action="remove"]');
-  remove.hidden=entry.eternal&&![slots.get(day)?.[slot]].flat().some(item=>item?.id===entry.id&&(item.origin||day)===(entry.origin||day));
-  remove.textContent=entry.eternal?'RESET TIME':'REMOVE';
+  dialog.querySelector('[data-action="remove"]').hidden=!!entry.eternal;
   dialog.showModal();
  }
  function showOverlap(day,slot,records){
@@ -229,11 +265,12 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   const cell=event.target.closest('.calendar-filled');if(!cell||touch||resize){event.preventDefault();return;}
   drag=entryFor(cell);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',cell.textContent);
  };
- function highlight(cell){grid.querySelector('.calendar-drop')?.classList.remove('calendar-drop');cell?.classList.add('calendar-drop');}
+ let highlighted=null;
+ function highlight(cell){if(highlighted===cell)return;highlighted?.classList.remove('calendar-drop');cell?.classList.add('calendar-drop');highlighted=cell;}
  grid.ondragover=event=>{const cell=event.target.closest('.calendar-slot');if(canDrop(drag,cell,event.clientY)){event.preventDefault();event.dataTransfer.dropEffect='move';highlight(cell);}else highlight(null);};
  grid.ondragleave=event=>{if(!grid.contains(event.relatedTarget))highlight(null);};
  grid.ondrop=event=>{if(!drag)return;event.preventDefault();const item=drag;drag=null;highlight(null);void place(item,event.target.closest('.calendar-slot'),event.clientY);};
- grid.ondragend=()=>{drag=null;highlight(null);update();};
+ grid.ondragend=()=>{drag=null;highlight(null);queueUpdate();};
  function scrollDrag(){
   if(!touch?.ghost)return;
   const bounds=scroller.getBoundingClientRect();
@@ -284,7 +321,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   }
   if(touch?.id!==event.pointerId)return;
   const dragTouch=touch;touch=null;cancelAnimationFrame(raf);highlight(null);
-  if(!dragTouch.ghost)return;
+  if(!dragTouch.ghost){if(dirty.size)queueUpdate();return;}
   dragTouch.ghost.remove();
   // Ignore the synthetic click that follows a drag on some touch browsers.
   ignoreTouchClick=performance.now()+350;
@@ -303,7 +340,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   if(!viewing)return;
   const {day,slot,entry}=viewing;
   const color=calendarColor(entryColor.value);
-  if(await save({entry:{...entry,color},from:{day,slot},to:{day,slot}})&&dialog.open)dialog.close();
+  dialog.close();await save({entry:{...entry,color},from:{day,slot},to:{day,slot}});
  };
  $('.calendar-cancel').onclick=()=>editor.close();
  editor.onclose=()=>{target=null;grid.querySelector('.calendar-selected')?.classList.remove('calendar-selected');controls();};
@@ -311,15 +348,18 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();input.form.requestSubmit();}};
  input.form.onsubmit=async event=>{
   event.preventDefault();const body=input.value.trim();if(send.disabled||!body||!target)return;
+  creating=true;controls();
   const success=await save({entry:{id:crypto.randomUUID(),body,color:calendarColor(composeColor.value)},to:target});
-  if(success&&!disposed){input.value='';editor.close();update();}
+  creating=false;
+  if(!disposed){if(success){input.value='';editor.close();}controls();}
  };
- const reload=()=>{if(visible&&!document.hidden)void refresh();};
- window.addEventListener('focus',reload,options);
- window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;reload();},options);
- document.addEventListener('visibilitychange',reload,options);
+ window.addEventListener('focus',markCurrentTime,options);
+ window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible&&dirty.size)queueUpdate();},options);
+ document.addEventListener('visibilitychange',markCurrentTime,options);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending&&!dialog.open){pending=null;say();update();}},options);
  chooseDay(selectedDay);
- void refresh();const sync=setInterval(()=>{if(!drag&&!touch&&!dialog.open)reload();},30000);
- return ()=>{disposed=true;clearInterval(sync);cancelAnimationFrame(raf);cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
+ markCurrentTime();
+ const stopSchedules=watchSchedules?.(setSchedules);
+ if(!watchSchedules)void refresh();
+ return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);cancelAnimationFrame(raf);cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }

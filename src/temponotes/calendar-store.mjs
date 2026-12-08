@@ -25,25 +25,96 @@ function setEntries(slots,slot,entries){
  else delete slots[slot];
 }
 
+function applyChange(records,{entry,from,to,due,origin}){
+ const source=records.get(from?.day),target=records.get(to?.day),home=records.get(origin);
+ const previous=from&&daySlots(source,due[from.day]||[],from.day)[from.slot];
+ if(from&&!previous?.some(item=>item.start===from.slot&&sameOccurrence(item.entry,entry,from.day)))throw Error('This task moved. Choose it again.');
+ if(source)setEntries(source,from.slot,entriesAt(source,from.slot).filter(item=>!sameOccurrence(item,entry,from.day)));
+ if(target)setEntries(target,to.slot,[...entriesAt(target,to.slot),origin?{...entry,origin}:entry]);
+ if(home){
+  const relocated={...home.relocated};
+  if(to&&to.day!==origin)relocated[entry.id]=true;
+  else delete relocated[entry.id];
+  if(Object.keys(relocated).length)home.relocated=relocated;
+  else delete home.relocated;
+ }
+ return records;
+}
+
 export function createCalendarStore({auth,db,sdk,uid}){
  const ref=day=>sdk.doc(db,'users',uid,'progress','task-calendar-'+day);
- const read=snap=>snap.exists()?JSON.parse(snap.data().value):{};
- let active=true;
+ const read=snap=>snap.exists()?{slots:JSON.parse(snap.data().value),revision:snap.data().revision}:{slots:{},revision:0};
+ const confirmed=new Map(),buffered=new Map(),display=new Map(),listeners=new Map(),queue=[];
+ let active=true,saving=false;
  function check(){if(!active||auth.currentUser?.uid!==uid)throw Error('Please sign in again.');}
- const validDay=day=>/^\d{4}-\d{2}-\d{2}$/.test(day);
+ const validDay=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day);
  const validSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<SLOTS_PER_DAY;
- function write(tx,record){
-  const value=JSON.stringify(record.slots);
-  if(new TextEncoder().encode(value).length>650000)throw Error('This day has too much text to save.');
-  tx.set(record.doc,{value,version:1,revision:record.revision+1,updatedAt:sdk.serverTimestamp()});
+ function accept(map,day,record){
+  if(record.revision<=(map.get(day)?.revision??-2))return false;
+  map.set(day,record);return true;
+ }
+ function changed(records){
+  for(const [day,slots] of records){
+   const value=JSON.stringify(slots);
+   if(value===display.get(day)?.value)continue;
+   display.set(day,{value,slots});listeners.get(day)?.(slots);
+  }
+ }
+ function project(operation,lookup){
+  return applyChange(new Map(operation.days.map(day=>[day,{...lookup(day)}])),operation);
+ }
+ function rebase(days){
+  const next=new Map([...days].filter(day=>confirmed.has(day)).map(day=>[day,confirmed.get(day).slots]));
+  for(let i=0;i<queue.length;){
+   const operation=queue[i];
+   try{
+    for(const [day,slots] of project(operation,day=>next.get(day)??confirmed.get(day)?.slots))next.set(day,slots);
+    i++;
+   }catch(error){queue.splice(i,1);operation.reject(error);}
+  }
+  changed(next);
+ }
+ async function push(){
+  if(saving||!active||!queue.length)return;
+  saving=true;const operation=queue[0],{days}=operation;
+  let error;
+  try{
+   const committed=await sdk.runTransaction(db,async tx=>{
+    check();const rows=new Map(await Promise.all(days.map(async day=>[day,read(await tx.get(ref(day)))])));check();
+    const next=project(operation,day=>rows.get(day).slots),saved=new Map();
+    for(const [day,slots] of next){
+     const value=JSON.stringify(slots),revision=rows.get(day).revision+1;
+     if(new TextEncoder().encode(value).length>650000)throw Error('This day has too much text to save.');
+     tx.set(ref(day),{value,version:1,revision,updatedAt:sdk.serverTimestamp()});
+     saved.set(day,{slots,revision});
+    }
+    return saved;
+   });
+   check();for(const [day,record] of committed)accept(confirmed,day,record);
+  }catch(reason){error=reason;}
+  if(!active)return;
+  queue.shift();saving=false;
+  const touched=new Set([...days,...buffered.keys()]);
+  for(const [day,record] of buffered)accept(confirmed,day,record);
+  buffered.clear();rebase(touched);
+  if(error)operation.reject(error);else operation.resolve();
+  void push();
  }
  return {
   watch(day,render,fail){
-   check();
-   return sdk.onSnapshot(ref(day),{includeMetadataChanges:true},snap=>{
-    if(!active||auth.currentUser?.uid!==uid||snap.metadata?.hasPendingWrites||snap.metadata?.fromCache)return;
-    try{render(read(snap));}catch(error){fail(error);}
+   check();listeners.set(day,render);
+   if(display.has(day))render(display.get(day).slots);
+   const stop=sdk.onSnapshot(ref(day),{includeMetadataChanges:true},snap=>{
+    if(!active||auth.currentUser?.uid!==uid||snap.metadata?.hasPendingWrites)return;
+    try{
+     if(snap.metadata?.fromCache&&(!snap.exists()||confirmed.has(day)))return;
+     const record=read(snap);
+     if(snap.metadata?.fromCache)record.revision=-1;
+     if(queue.some(operation=>operation.days.includes(day)))accept(buffered,day,record);
+     else if(accept(confirmed,day,record))changed([[day,record.slots]]);
+    }catch(error){fail(error);}
    },fail);
+   return()=>{listeners.delete(day);stop();};
   },
   async save({entry,from=null,to=null,due={}}){
    check();
@@ -51,27 +122,15 @@ export function createCalendarStore({auth,db,sdk,uid}){
    if((!from&&!to)||[from,to].some(point=>point&&(!validDay(point.day)||!validSlot(point.slot)))||!Number.isInteger(length)||length<1||(to&&to.slot+length>SLOTS_PER_DAY))throw Error('Choose a time range within one day.');
    const origin=entry.eternal?(entry.origin||from?.day):null;
    if(entry.eternal&&!validDay(origin))throw Error('Invalid recurring task.');
-   const dates=new Set([from?.day,to?.day,origin].filter(Boolean));
-   return sdk.runTransaction(db,async tx=>{
-    check();const records=new Map(await Promise.all([...dates].map(async day=>{
-     const doc=ref(day),snap=await tx.get(doc);
-     return [day,{doc,slots:read(snap),revision:snap.exists()?snap.data().revision:0}];
-    })));check();
-    const source=records.get(from?.day),target=records.get(to?.day),home=records.get(origin);
-    const previous=from&&daySlots(source.slots,due[from.day]||[],from.day)[from.slot];
-    if(from&&!previous?.some(item=>item.start===from.slot&&sameOccurrence(item.entry,entry,from.day)))throw Error('This task moved. Choose it again.');
-    if(source)setEntries(source.slots,from.slot,entriesAt(source.slots,from.slot).filter(item=>!sameOccurrence(item,entry,from.day)));
-    if(target)setEntries(target.slots,to.slot,[...entriesAt(target.slots,to.slot),origin?{...entry,origin}:entry]);
-    if(home){
-     const relocated={...home.slots.relocated};
-     if(to&&to.day!==origin)relocated[entry.id]=true;
-     else delete relocated[entry.id];
-     if(Object.keys(relocated).length)home.slots.relocated=relocated;
-     else delete home.slots.relocated;
-    }
-    for(const record of records.values())write(tx,record);
+   const operation={entry,from,to,due,origin,days:[...new Set([from?.day,to?.day,origin].filter(Boolean))]};
+   const next=project(operation,day=>display.get(day)?.slots);
+   return new Promise((resolve,reject)=>{
+    queue.push({...operation,resolve,reject});changed(next);void push();
    });
   },
-  dispose(){active=false;}
+  dispose(){
+   active=false;listeners.clear();confirmed.clear();buffered.clear();display.clear();
+   for(const operation of queue.splice(0))operation.reject(Error('Account changed.'));
+  }
  };
 }
