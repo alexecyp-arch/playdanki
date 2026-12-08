@@ -5,7 +5,7 @@ import {daySlots,SLOTS_PER_DAY} from './calendar-store.mjs';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
 const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
-const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric'});
+const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
