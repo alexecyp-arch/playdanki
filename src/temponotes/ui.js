@@ -7,7 +7,10 @@ const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
 const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const dateOf=day=>new Date(day+'T12:00:00');
-const hourLabel=slot=>String(slot>>1).padStart(2,'0')+':'+(slot%2?'30':'00');
+const hourLabel=slot=>{
+ const hour=Math.floor(slot/2);
+ return (hour%12||12)+(slot%2?':30':'')+(hour<12?' am':' pm');
+};
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -33,7 +36,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   <div class="calendar-dates" aria-label="Days of the week"></div>
   <div class="calendar-scroll" tabindex="0" aria-label="30-minute time slots"><div class="calendar-grid"></div></div>
   <section class="calendar-eternal" aria-labelledby="calendar-eternal-title">
-   <h2 id="calendar-eternal-title">Eternal Tasks</h2>
+   <h2 id="calendar-eternal-title">Permanent Tasks</h2>
    <p class="calendar-hint">Drag a task to a free time on its day, or select it and then select a time.</p>
    <div class="calendar-trays"></div>
   </section>
@@ -65,7 +68,10 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  const composeColor=$('#task-color'),entryColor=$('.calendar-entry-color');composeColor.value=defaultColor;
  const hours=part('calendar-hours');
  hours.setAttribute('aria-hidden','true');
- for(let slot=0;slot<48;slot++){const time=part('calendar-tick');time.textContent=hourLabel(slot);hours.append(time);}
+ for(let slot=0;slot<48;slot++){
+  const tick=part('calendar-tick'),label=document.createElement('span');
+  label.textContent=hourLabel(slot);tick.append(label);hours.append(tick);
+ }
  const clock=part('calendar-gutter');clock.textContent='TIME';
  function say(text=''){message.textContent=text;message.hidden=!text;}
  function controls(){
@@ -107,7 +113,6 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
     chip.style.setProperty('--task-fill',palette[calendarColor(task.color)][1]);
     chip.setAttribute('aria-pressed',String(pending?.day===day&&pending.entry.id===task.id));chip.title=task.body;tray.append(chip);
    }
-   if(!tray.childElementCount)tray.textContent='—';
    grid.append(column);trays.append(tray);
   }
   controls();
@@ -128,7 +133,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
   try{
    const r=await request('/api/notes'),data=await r.json();if(!r.ok)throw Error(data.error);
    if(disposed)return;schedules=data.eternalNotes||[];eternal.render();update();
-  }catch(error){if(!disposed)say(error.message||'Could not load Eternal Tasks.');}
+  }catch(error){if(!disposed)say(error.message||'Could not load Permanent Tasks.');}
   finally{syncing=false;}
  }
  async function save(day,change){
@@ -244,7 +249,7 @@ export function mount(root,request,{visible=true,locked,calendar}={}){
  window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;reload();},options);
  document.addEventListener('visibilitychange',reload,options);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pending&&!dialog.open){pending=null;say();update();}},options);
- chooseDay(selectedDay);scroller.scrollTop=grid.querySelector('[data-slot="16"]')?.offsetTop||0;
+ chooseDay(selectedDay);scroller.scrollTop=(grid.querySelector('[data-slot="16"]')?.offsetTop||0)-6;
  void refresh();const sync=setInterval(()=>{if(!drag&&!touch&&!dialog.open)reload();},30000);
  return ()=>{disposed=true;clearInterval(sync);cancelAnimationFrame(raf);cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }
