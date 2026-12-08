@@ -608,7 +608,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-slot:disabled{opacity:.55}
 .calendar-slot:not(:disabled,.calendar-filled):hover,.calendar-slot.calendar-selected,.calendar-slot.calendar-drop{background:#2c3039}
 .calendar-slot.calendar-selected,.calendar-slot.calendar-drop{outline:1px solid #a7c7ff;outline-offset:-1px}
-.calendar-slot.calendar-filled{position:relative;background:var(--task-fill);background-clip:padding-box;border:1px solid transparent;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
+.calendar-slot.calendar-filled{position:relative;background:var(--task-fill);background-clip:padding-box;border:1px solid transparent;border-inline-start:2px solid #6da7ff;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{background:#41454e;cursor:pointer;touch-action:pan-y}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
