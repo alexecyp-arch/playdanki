@@ -8,11 +8,7 @@ const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
 const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const dateOf=day=>new Date(day+'T12:00:00');
-const hourLabel=slot=>{
- const hour=Math.floor(slot/2);
- if(hour===0)return slot===0?'0 am':'00:30 am';
- return (hour%12||12)+(slot%2?':30':'')+(hour<12?' am':' pm');
-};
+const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
