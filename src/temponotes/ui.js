@@ -63,6 +63,18 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(root,locked):()=>{};
+ const hidePastKey='danki:calendar-hide-past';
+ let hidePast=false;
+ try{hidePast=localStorage.getItem(hidePastKey)==='on';}catch{}
+ const pastToggle=button('HIDE PAST','calendar-past-toggle');
+ pastToggle.setAttribute('aria-pressed',String(hidePast));
+ pastToggle.title='Hide earlier days in the current week';
+ $('.note-tools').append(pastToggle);
+ pastToggle.onclick=()=>{
+  hidePast=!hidePast;pastToggle.setAttribute('aria-pressed',String(hidePast));
+  try{localStorage.setItem(hidePastKey,hidePast?'on':'off');}catch{}
+  update();
+ };
  const composeColor=$('#task-color'),entryColor=$('.calendar-entry-color');composeColor.value=defaultColor;
  const hours=part('calendar-hours');
  hours.setAttribute('aria-hidden','true');
@@ -131,12 +143,21 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function update(){
   if(disposed||drag||touch||resize)return;
   const current=today();
+  const cutoff=hidePast&&week===weekOf(current)?current:null;
+  if(cutoff&&selectedDay<cutoff){selectedDay=cutoff;dateInput.value=cutoff;initialScroll=true;}
+  let visibleDays=0;
   for(const [day,heading] of headings){
    const active=day===selectedDay;
+   const hidden=cutoff!==null&&day<cutoff;
+   if(!hidden)visibleDays++;
+   heading.hidden=hidden;
    heading.setAttribute('aria-pressed',String(active));
    if(day===current)heading.setAttribute('aria-current','date');else heading.removeAttribute('aria-current');
-   columns.get(day).column.classList.toggle('calendar-active-day',active);
+   const {column}=columns.get(day);
+   column.hidden=hidden;
+   column.classList.toggle('calendar-active-day',active);
   }
+  $('.app').style.setProperty('--calendar-days',visibleDays||7);
   for(const day of dirty){
    const {column,label}=columns.get(day),fragment=document.createDocumentFragment();
    const saved=slots.get(day),entries=saved?daySlots(saved,dueOn(day),day):null;
@@ -288,8 +309,20 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   drag=overlapEntries.get(cell)||entryFor(cell);if(!drag)return;
   event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',cell.textContent);
  },options);
- let highlighted=null;
- function highlight(cell){if(highlighted===cell)return;highlighted?.classList.remove('calendar-drop');cell?.classList.add('calendar-drop');highlighted=cell;}
+ const dropPreview=part('calendar-drop-preview');
+ dropPreview.setAttribute('aria-hidden','true');
+ let previewStart=-1,previewEnd=-1;
+ function highlight(cell,item,y){
+  if(!cell||!canDrop(item,cell,y)){dropPreview.remove();return;}
+  const column=cell.parentElement,changes=moveGroup(item,point(cell,y));
+  const start=Math.min(...changes.map(({to})=>to.slot));
+  const end=Math.max(...changes.map(({to,entry})=>to.slot+(entry.length||1)));
+  if(dropPreview.parentElement===column&&previewStart===start&&previewEnd===end)return;
+  previewStart=start;previewEnd=end;
+  dropPreview.style.setProperty('--drop-start',start);
+  dropPreview.style.setProperty('--drop-length',end-start);
+  if(dropPreview.parentElement!==column)column.append(dropPreview);
+ }
  const edge=44;
  let dragPoint=null,scrollFrame=0,lastScrollFrame=0;
  function scrollDrag(now){
@@ -304,7 +337,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    if(distance)scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*14*frames);
   }
   lastScrollFrame=now;
-  const cell=cellAt(x,y);highlight(canDrop(item,cell,y)?cell:null);
+  highlight(cellAt(x,y),item,y);
   scrollFrame=requestAnimationFrame(scrollDrag);
  }
  function trackDrag(x,y){
