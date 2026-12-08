@@ -1,6 +1,7 @@
 import {endOfDay,dayDeadline,nextDay,orderKey,validOrder} from './daily-notes.mjs';
 import {validSchedule,localDay,occurrences,noteColors,completionHistory,completionRate} from './eternal.mjs';
 import {createDayOrder,mergeNoteOrder} from './note-order.mjs';
+import {SLOTS_PER_DAY} from './calendar-store.mjs';
 // Private, account-scoped adapter for the original Temponote interface.
 export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,calendarOnly=false}){
   const {doc,collection,setDoc,getDoc,serverTimestamp,onSnapshot,runTransaction,deleteDoc}=sdk;
@@ -10,7 +11,8 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   const reference=id=>doc(db,'users',uid,'temponotes',id);
   const permanent=id=>doc(db,'users',uid,'eternalNotes',id);
   const scheduleListeners=new Set();
-  const schedules=()=>[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown'}));
+  const settingFor=(map,id)=>typeof map[id]==='string'?{color:map[id]}:map[id]||{};
+  const schedules=()=>[...eternal.values()].map(n=>({color:'brown',...n,...settingFor(colors,n.id)}));
   let scheduleQueued=false;
   function notifySchedules(){
     if(scheduleQueued||!scheduleListeners.size)return;
@@ -22,7 +24,17 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   }
   check();
   const colorRef=doc(db,'users',uid,'progress','eternal-note-colors');
-  const readColors=s=>{try{const v=JSON.parse(s.data().value);return Object.fromEntries(Object.entries(v).filter(([id,c])=>validId(id)&&Object.hasOwn(noteColors,c)));}catch{return {};}};
+  const validDuration=(day,slots)=>/^[0-6]$/.test(day)&&Number.isInteger(slots)&&slots>=1&&slots<=SLOTS_PER_DAY;
+  const readColors=s=>{try{
+   const v=JSON.parse(s.data().value);
+   return Object.fromEntries(Object.entries(v).filter(([id])=>validId(id)).flatMap(([id,value])=>{
+    if(typeof value==='string')return Object.hasOwn(noteColors,value)?[[id,value]]:[];
+    if(!value||typeof value!=='object')return [];
+    const color=Object.hasOwn(noteColors,value.color)?value.color:'brown';
+    const durations=Object.fromEntries(Object.entries(value.durations||{}).filter(([day,slots])=>validDuration(day,slots)));
+    return [[id,{color,durations}]];
+   }));
+  }catch{return {};}};
   let colorsReady;
   const firstCalendarColors=new Promise(resolve=>{colorsReady=resolve;});
   const stopColors=onSnapshot(colorRef,{includeMetadataChanges:true},s=>{
@@ -110,7 +122,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
             if(readHistory(history)[id])saveHistory(tx,history,id,null);
           });check();eternal.delete(id);notifySchedules();return Response.json({ok:true});
         }
-        const {id,body,days,dismiss,occurrenceId,completedOn,color}=JSON.parse(options.body||'{}');
+        const {id,body,days,dismiss,occurrenceId,completedOn,color,durations}=JSON.parse(options.body||'{}');
         if(!validId(id))throw Error('Invalid task.');
         if(method==='PATCH'&&days===1){
           const expected='eternal:'+id+':';if(typeof occurrenceId!=='string'||!occurrenceId.startsWith(expected))throw Error('Invalid task.');
@@ -130,18 +142,27 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
           check();const old=eternal.get(id);if(old)eternal.set(id,{...old,dismissedOn});return Response.json({ok:true});
         }
         if(!['POST','PATCH'].includes(method)||!validSchedule(body,days)||(color!==undefined&&!Object.hasOwn(noteColors,color)))throw Error('Invalid task or weekdays.');
+        if(durations!==undefined&&(!durations||typeof durations!=='object'||Array.isArray(durations)||Object.entries(durations).some(([day,slots])=>!validDuration(day,slots)||!days.includes(Number(day)))))throw Error('Choose a duration in 30-minute increments for a selected weekday.');
         if(calendarOnly&&method==='POST')await syncClock();
         const saved=await runTransaction(db,async tx=>{
           check();const r=permanent(id),s=await tx.get(r),colorState=await tx.get(colorRef);check();
-          if(method==='POST'&&s.exists())return {id,...s.data()};
+          if(method==='POST'&&s.exists())return {task:{id,...s.data()}};
           if(method==='PATCH'&&!s.exists())throw Error('This task was removed.');
           if(s.exists()&&s.data().days.join(',')!==[...days].sort().join(',')){
             const history=await tx.get(historyRef);check();
             saveHistory(tx,history,id,completionHistory(s.data(),readHistory(history)[id],t,false));
           }
           const value=s.exists()?{...s.data(),body:body.trim(),days:[...days].sort()}:{body:body.trim(),days:[...days].sort(),createdAt:time(),dismissedOn:''};
-          tx.set(r,value);if(color!==undefined){const nextColors=readColors(colorState);nextColors[id]=color;tx.set(colorRef,{value:JSON.stringify(nextColors),version:1,revision:(colorState.exists()?colorState.data().revision:0)+1,updatedAt:serverTimestamp()});}return {id,...value};
-        });check();if(color!==undefined)colors={...colors,[id]:color};eternal.set(id,saved);notifySchedules();return Response.json({ok:true});
+          tx.set(r,value);
+          let setting;
+          if(color!==undefined||durations!==undefined){
+            const nextColors=readColors(colorState),old=settingFor(nextColors,id);
+            setting={color:color??old.color??'brown',durations:durations??old.durations??{}};
+            nextColors[id]=setting;
+            tx.set(colorRef,{value:JSON.stringify(nextColors),version:1,revision:(colorState.exists()?colorState.data().revision:0)+1,updatedAt:serverTimestamp()});
+          }
+          return {task:{id,...value},setting};
+        });check();if(saved.setting)colors={...colors,[id]:saved.setting};eternal.set(id,saved.task);notifySchedules();return Response.json({ok:true});
       }
       if(method==='GET'){
         // Keep existing active notes, aligning old hour-based deadlines to midnight.
@@ -154,7 +175,7 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
             .catch(()=>{}).finally(()=>cleaning.delete(n.id));
         }
         notes=new Map([...notes].map(([id,n])=>[id,n.expiresAt>t?{...n,expiresAt:n.daily===true?n.expiresAt:dayDeadline(n.expiresAt),daily:true}:n]));
-        return Response.json({noteOrder:noteOrder.ids,dayOrder:noteOrder.dayOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:[...eternal.values()].map(n=>({...n,color:colors[n.id]||'brown',rate:completionRate(n,histories[n.id],t)})),eternalAdjustments:adjustments,serverNow:t});
+        return Response.json({noteOrder:noteOrder.ids,dayOrder:noteOrder.dayOrder,notes:[...notes.values()].filter(n=>n.expiresAt>t),eternalNotes:schedules().map(n=>({...n,rate:completionRate(n,histories[n.id],t)})),eternalAdjustments:adjustments,serverNow:t});
       }
       if(method==='DELETE'){
         const id=new URL(url,'https://playdanki.com').searchParams.get('id');

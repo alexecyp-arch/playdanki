@@ -64,8 +64,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(root,locked):()=>{};
  const hidePastKey='danki:calendar-hide-past';
- let hidePast=false;
- try{hidePast=localStorage.getItem(hidePastKey)==='on';}catch{}
+ let hidePast=true;
+ try{hidePast=localStorage.getItem(hidePastKey)!=='off';}catch{}
  const pastToggle=button('HIDE PAST','calendar-past-toggle');
  pastToggle.setAttribute('aria-pressed',String(hidePast));
  pastToggle.title='Hide earlier days in the current week';
@@ -109,7 +109,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function recurring(day){
   return schedules.filter(t=>t.days.includes(dateOf(day).getDay())&&localDay(new Date(t.createdAt))<=day&&t.dismissedOn!==day)
    .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))
-   .map(t=>({id:t.id,body:t.body,eternal:true,origin:day}));
+   .map(t=>({id:t.id,body:t.body,eternal:true,origin:day,length:t.durations?.[dateOf(day).getDay()]||1}));
  }
  const displayed=new Map(),columns=new Map(),headings=new Map(),dirty=new Set(),dueByDay=new Map();
  let initialScroll=true;
@@ -244,17 +244,25 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const from=point(cell),records=displayed.get(from.day)?.[from.slot];
   return records?.length?{from,members:records}:null;
  }
+ let pressedTask=null;
+ function grabTask(cell,y){
+  const task=overlapEntries.get(cell)||entryFor(cell);
+  if(!task)return null;
+  const bounds=cell.getBoundingClientRect();
+  return {...task,grabOffset:cell.classList.contains('calendar-slot')?Math.max(0,Math.min(bounds.height-1,y-bounds.top)):0};
+ }
+ function dropPoint(item,cell,y){return point(cell,y-item.grabOffset);}
  function cellAt(x,y){return document.elementFromPoint(x,y)?.closest('.calendar-slot');}
  function moveGroup(item,to){
   const delta=to.slot-item.from.slot;
   return item.members.map(({start,entry})=>({entry,from:{day:item.from.day,slot:start},to:{day:to.day,slot:start+delta}}));
  }
  function canDrop(item,cell,y){
-  return !!item&&cell&&!cell.disabled&&moveGroup(item,point(cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
+  return !!item&&cell&&!cell.disabled&&moveGroup(item,dropPoint(item,cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
  }
  async function place(item,cell,y){
   if(!canDrop(item,cell,y)){say('Choose a time within the same day.');return;}
-  const to=point(cell,y);
+  const to=dropPoint(item,cell,y);
   if(to.day===item.from.day&&to.slot===item.from.slot){say();return;}
   if(overlap.open)overlap.close();
   await save({changes:moveGroup(item,to)});
@@ -306,7 +314,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  document.addEventListener('dragstart',event=>{
   const cell=event.target.closest('.calendar-filled,.calendar-overlap-task');if(!cell)return;
   if(touch||resize){event.preventDefault();return;}
-  drag=overlapEntries.get(cell)||entryFor(cell);if(!drag)return;
+  drag=grabTask(cell,pressedTask?.cell===cell?pressedTask.y:event.clientY);
+  pressedTask=null;
+  if(!drag)return;
   event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',cell.textContent);
  },options);
  const dropPreview=part('calendar-drop-preview');
@@ -314,7 +324,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let previewStart=-1,previewEnd=-1;
  function highlight(cell,item,y){
   if(!cell||!canDrop(item,cell,y)){dropPreview.remove();return;}
-  const column=cell.parentElement,changes=moveGroup(item,point(cell,y));
+  const column=cell.parentElement,changes=moveGroup(item,dropPoint(item,cell,y));
   const start=Math.min(...changes.map(({to})=>to.slot));
   const end=Math.max(...changes.map(({to,entry})=>to.slot+(entry.length||1)));
   if(dropPreview.parentElement===column&&previewStart===start&&previewEnd===end)return;
@@ -371,8 +381,14 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    resize={id:event.pointerId,edge:handle.dataset.edge,cell,item};
    return;
   }
-  const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');if(!chip||event.pointerType!=='touch'||touch)return;
-  chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item:overlapEntries.get(chip)||entryFor(chip),x:event.clientX,y:event.clientY};
+  const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');
+  if(event.pointerType!=='touch'){
+   pressedTask=chip&&event.button===0?{cell:chip,y:event.clientY}:null;
+   return;
+  }
+  if(!chip||touch)return;
+  const item=grabTask(chip,event.clientY);if(!item)return;
+  chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY};
  },options);
  document.addEventListener('pointermove',event=>{
   if(resize?.id===event.pointerId){
@@ -399,7 +415,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(touch?.id!==event.pointerId)return;
   if(!touch.ghost&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<7)return;
   if(!touch.ghost){touch.ghost=part('calendar-ghost');touch.ghost.textContent=touch.chip.textContent;document.body.append(touch.ghost);}
-  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+touch.y+'px)';
+  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+(touch.y-touch.item.grabOffset)+'px)';
   trackDrag(touch.x,touch.y);
  },options);
  function endTouch(event){
