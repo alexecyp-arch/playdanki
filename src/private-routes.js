@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const routes = new Map([
-    ['/', {id: 'notes', title: 'TEMPOTASKS'}],
+    ['/', {id: 'notes', title: 'IMEROLOGIO'}],
     ['/weight-tracker/', {id: 'weight', title: 'W LOGS'}],
     ['/plans/', {id: 'planner', title: 'PLANS'}],
     ['/sleep-tracker/', {id: 'sleep', title: 'S LOGS', warm: false}],

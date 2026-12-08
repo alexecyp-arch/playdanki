@@ -25,7 +25,7 @@ const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className
 export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
-  <h1 class="sr-only">TEMPOTASKS</h1>
+  <h1 class="sr-only">IMEROLOGIO</h1>
   <div class="note-tools"></div>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>

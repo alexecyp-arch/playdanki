@@ -18,7 +18,7 @@ function host(initial='/#german'){
   remove(){this.removed=true;}
  }
  const isGame=location.pathname==='/';
- document.title=isGame?'German Words':'TEMPOTASKS';
+ document.title=isGame?'German Words':'IMEROLOGIO';
  document.querySelector=()=>isGame?{}:null;
  document.createElement=type=>type==='iframe'?new Frame():{};
  document.head={append(){}};

@@ -1,7 +1,7 @@
 // Standalone notes/timebox pages keep one owner-scoped peer document warm.
 export function initStandaloneNavigation(){'use strict';if(parent!==window)return;
  const notes=location.pathname.startsWith('/tempotasks/'),view=notes?'notes':'timebox',peer=notes?'timebox':'notes',ownPath=notes?'/tempotasks/':'/timebox/',peerPath=notes?'/timebox/':'/tempotasks/',link=document.querySelector('.page-switch[href="'+peerPath+'"]');if(!link)return;
- const title=notes?'TEMPOTASKS':'TIMEBOX',peerTitle=notes?'TIMEBOX':'TEMPOTASKS';let uid=null,frame=null,shown=false;
+ const title=notes?'IMEROLOGIO':'TIMEBOX',peerTitle=notes?'TIMEBOX':'IMEROLOGIO';let uid=null,frame=null,shown=false;
  const style=document.createElement('style');style.textContent='#private-peer-frame{position:fixed;inset:0;width:100%;height:100dvh;border:0;z-index:1000;background:#18191c}#private-peer-frame[hidden]{display:none}';document.head.append(style);
  function visibility(){window.dispatchEvent(new CustomEvent('temponotes-visibility',{detail:!shown}));frame?.contentWindow?.postMessage({type:'danki-'+peer+'-visibility',visible:shown},location.origin);}
  function prepare(){if(frame||!uid)return;frame=document.createElement('iframe');frame.id='private-peer-frame';frame.title=peerTitle;frame.hidden=true;frame.addEventListener('load',visibility);document.body.append(frame);frame.src=peerPath+'?v=PRIVATE_RELEASE';}
