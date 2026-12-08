@@ -567,7 +567,7 @@ html.task-calendar-page:root body{background-color:#080809!important;background-
 .task-calendar-page #locked-panel,.task-calendar-page .auth-gate{background:#080809}
 .task-calendar-page #notes-navigation a{position:static;transform:none}
 #root .task-calendar{height:100%;min-height:0;background:#080809}
-.task-calendar .app{--calendar-day-gap:12px;--calendar-time-width:56px;--calendar-row-line:#393b43;position:relative;width:100%;padding:0 8px;background:none;color:#eee}
+.task-calendar .app{--calendar-day-gap:14px;--calendar-time-width:56px;--calendar-row-line:#393b43;position:relative;width:100%;padding:0 8px;background:none;color:#eee}
 html body #root .task-calendar :is(button,input,select,textarea){
  --danki-button:#1b1c20;--danki-button-hover:#292b30;--danki-button-down:#131417;
  --danki-button-selected:#35373e;--danki-button-edge:#3b3d43;--danki-button-grain:none;--danki-engraved-text:none;
@@ -623,8 +623,8 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-popup-close{position:absolute;top:6px;right:6px;width:25px;height:25px;padding:0;border:1px solid #484950;border-radius:4px;color:#eee;font-size:18px;line-height:1}
 :is(.calendar-overlap,.calendar-details) h2{padding-right:22px}
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
-.calendar-entry{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.calendar-stack .calendar-entry{display:flex;align-items:center;width:100%;gap:3px}
+.calendar-entry{min-width:0;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.calendar-stack .calendar-entry{display:flex;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
 .calendar-entry-plus{flex:none;font-size:18px;font-weight:800!important;line-height:1}
 .calendar-resize{position:absolute;inset-inline:0;height:6px;cursor:ns-resize;touch-action:none}
@@ -637,12 +637,13 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .task-calendar .note-tools .eternal-area{position:relative;inset:auto}
 .task-calendar .note-tools > aside > button{width:100%;height:25px}
 .task-calendar .calendar-past-toggle{height:25px;padding:0 6px;border:1px solid #484950;border-radius:4px;background:#1b1c20;color:#eee;font-size:10px;white-space:nowrap}
-.task-calendar .calendar-past-toggle[aria-pressed="true"]{color:#8ce5a4!important;border-color:#79dd95}
+.task-calendar .calendar-past-toggle[aria-pressed="true"]{color:#fff!important;background:#111216;border-color:#62646c;--calendar-button-shadow:inset 0 2px 3px #000b}
 .calendar-trash{display:grid;place-items:center;width:25px;height:25px;border:1px solid #484950;border-radius:4px;background:#1b1c20;color:#ddd}
 .calendar-trash svg{width:16px;height:16px;pointer-events:none}
 .calendar-trash-active{border-color:#ff8b89;background:#472323;color:#ffadab}
 .task-calendar #eternal-panel{right:auto;left:0;top:31px;bottom:auto;width:min(720px,calc(100vw - 24px))}
-.eternal-duration{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:11px}
+.eternal-timing{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}
+.eternal-timing label{display:flex;align-items:center;gap:8px;font-size:11px}
 .task-calendar .calendar-editor{width:min(430px,calc(100vw - 24px))}
 .calendar-compose{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
 .calendar-write{grid-column:1/-1;min-width:0}
@@ -660,7 +661,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-edit-error{color:#ffb5ad}
 @media(max-width:700px){
  .task-calendar .app{padding-inline:6px}
- .calendar-dates{grid-template-columns:repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:4px}
+ .calendar-dates{grid-template-columns:repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:6px}
  .calendar-gutter{display:none}
  .calendar-grid{grid-template-columns:var(--calendar-time-width) minmax(0,1fr)}
  .calendar-column:not(.calendar-active-day){display:none}

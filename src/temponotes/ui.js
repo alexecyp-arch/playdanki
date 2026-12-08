@@ -61,12 +61,30 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const $=s=>root.querySelector(s),dateInput=$('#calendar-date'),head=$('.calendar-dates'),grid=$('.calendar-grid'),scroller=$('.calendar-scroll'),editor=$('.calendar-editor');
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
  const editText=$('#calendar-edit-text'),editError=$('.calendar-edit-error');
- let editTimer;
+ let editTimer,labelFrame=0;
  const overlap=$('.calendar-overlap'),overlapList=overlap.querySelector('ul');
  const controller=new AbortController(),options={signal:controller.signal};
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
+ function fitLabels(){
+  if(labelFrame||!visible||disposed)return;
+  labelFrame=requestAnimationFrame(()=>{
+   labelFrame=0;
+   const labels=grid.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview');
+   for(const label of labels)label.style.removeProperty('font-size');
+   const compressed=[];
+   for(const label of labels){
+    const available=label.clientWidth,needed=label.scrollWidth;
+    if(!available||needed<=available)continue;
+    const size=parseFloat(getComputedStyle(label).fontSize);
+    compressed.push([label,size*Math.max(.5,available/needed)]);
+   }
+   for(const [label,size] of compressed)label.style.fontSize=size+'px';
+  });
+ }
+ const labelObserver=new ResizeObserver(fitLabels);
+ labelObserver.observe(grid);
  const hidePastKey='danki:calendar-hide-past';
  let hidePast=true;
  try{hidePast=localStorage.getItem(hidePastKey)!=='off';}catch{}
@@ -115,9 +133,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   destination.textContent=allowed?dateTime(target.day,target.slot):'Select a free 30-minute slot';
  }
  function recurring(day){
-  return schedules.filter(t=>t.days.includes(dateOf(day).getDay())&&localDay(new Date(t.createdAt))<=day&&t.dismissedOn!==day)
+  const weekday=dateOf(day).getDay();
+  return schedules.filter(t=>t.days.includes(weekday)&&localDay(new Date(t.createdAt))<=day&&t.dismissedOn!==day)
    .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))
-   .map(t=>({id:t.id,body:t.body,eternal:true,origin:day,length:t.durations?.[dateOf(day).getDay()]||1}));
+   .map(t=>({id:t.id,body:t.body,eternal:true,origin:day,length:t.durations?.[weekday]||1,startSlot:t.startSlot}));
  }
  const displayed=new Map(),columns=new Map(),headings=new Map(),dirty=new Set(),dueByDay=new Map();
  let initialScroll=true;
@@ -209,7 +228,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    column.replaceChildren(fragment);
   }
   dirty.clear();
-  controls();scrollToTasks();
+  controls();scrollToTasks();fitLabels();
  }
  function queueUpdate(){if(!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
  function chooseDay(day){
@@ -489,12 +508,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(!disposed){if(success){input.value='';editor.close();}controls();}
  };
  window.addEventListener('focus',markCurrentTime,options);
- window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible&&dirty.size)queueUpdate();},options);
+ window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible&&dirty.size)queueUpdate();fitLabels();},options);
  document.addEventListener('visibilitychange',markCurrentTime,options);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlap.open)overlap.close();},options);
  chooseDay(selectedDay);
  markCurrentTime();
  const stopSchedules=watchSchedules?.(setSchedules);
  if(!watchSchedules)void refresh();
- return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
+ return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);cancelAnimationFrame(labelFrame);labelObserver.disconnect();touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }
