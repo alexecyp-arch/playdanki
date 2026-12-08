@@ -78,7 +78,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     const available=label.clientWidth,needed=label.scrollWidth;
     if(!available||needed<=available)continue;
     const size=parseFloat(getComputedStyle(label).fontSize);
-    compressed.push([label,size*Math.max(.5,available/needed)]);
+    compressed.push([label,size*Math.max(.65,available/needed)]);
    }
    for(const [label,size] of compressed)label.style.fontSize=size+'px';
   });
