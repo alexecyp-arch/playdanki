@@ -5,6 +5,7 @@ import {daySlots,SLOTS_PER_DAY} from './calendar-store.mjs';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
 const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
+const monthOf=day=>day.slice(0,7);
 const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const dateOf=day=>new Date(day+'T12:00:00');
@@ -177,12 +178,13 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function update(){
   if(disposed||drag||touch||resize)return;
   const current=today();
-  const cutoff=hidePast&&week===weekOf(current)?current:null;
+  const month=monthOf(selectedDay);
+  const cutoff=hidePast&&week===weekOf(current)&&month===monthOf(current)?current:null;
   if(cutoff&&selectedDay<cutoff){selectedDay=cutoff;dateInput.value=cutoff;initialScroll=true;}
   let visibleDays=0;
   for(const [day,heading] of headings){
    const active=day===selectedDay;
-   const hidden=cutoff!==null&&day<cutoff;
+   const hidden=monthOf(day)!==month||(cutoff!==null&&day<cutoff);
    if(!hidden)visibleDays++;
    heading.hidden=hidden;
    heading.setAttribute('aria-pressed',String(active));
@@ -326,8 +328,14 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  overlap.querySelector('.calendar-popup-close').onclick=()=>overlap.close();
  dateInput.addEventListener('change',()=>chooseDay(dateInput.value));
- $('.calendar-prev').onclick=()=>chooseDay(shift(selectedDay,-7));
- $('.calendar-next').onclick=()=>chooseDay(shift(selectedDay,7));
+ function changeWeek(direction){
+  const monthDays=days.filter(day=>monthOf(day)===monthOf(selectedDay));
+  const adjacent=shift(direction<0?monthDays[0]:monthDays.at(-1),direction);
+  const sameWeekday=shift(selectedDay,7*direction);
+  chooseDay(weekOf(adjacent)===weekOf(sameWeekday)&&monthOf(adjacent)===monthOf(sameWeekday)?sameWeekday:adjacent);
+ }
+ $('.calendar-prev').onclick=()=>changeWeek(-1);
+ $('.calendar-next').onclick=()=>changeWeek(1);
  head.onclick=event=>{const day=event.target.closest('button')?.dataset.day;if(day)chooseDay(day);};
  grid.onclick=event=>{
   const cell=event.target.closest('.calendar-slot');if(!cell||performance.now()<ignoreTouchClick)return;
