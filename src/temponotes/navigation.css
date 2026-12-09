@@ -582,13 +582,13 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-day[hidden],.calendar-column[hidden]{display:none!important}
 .calendar-dates,.calendar-scroll{background:#080809}
 .calendar-dates{position:sticky;top:0;z-index:2;padding:0}
-.calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:4px 0;container-type:inline-size;font:inherit;background:linear-gradient(#1b1c20,#131417);color:#eee;border:0;border-radius:3px;--calendar-button-shadow:inset 0 1px #ffffff20,inset 0 -2px #09090a,0 1px #080809}
+.calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:9px 0;container-type:inline-size;font:inherit;background:linear-gradient(#1b1c20,#131417);color:#eee;border:0;border-radius:3px;--calendar-button-shadow:inset 0 1px #ffffff20,inset 0 -2px #09090a,0 1px #080809}
 .calendar-weekday,.calendar-gutter{font-size:9px;text-transform:uppercase;letter-spacing:.04em;color:#a6a9b0}
 .calendar-weekday{max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
-.calendar-date-number{font-size:18px;line-height:1}
+.calendar-date-number{font-size:23px;line-height:1}
 .calendar-dates .calendar-day[aria-current="date"] span{color:#8ce5a4}
 .calendar-dates .calendar-day[aria-current="date"] .calendar-weekday{font-size:clamp(7px,13cqi,13px)}
-.calendar-dates .calendar-day[aria-current="date"] .calendar-date-number{font-size:21px}
+.calendar-dates .calendar-day[aria-current="date"] .calendar-date-number{font-size:27px}
 .calendar-dates .calendar-day[aria-pressed="true"]{background:linear-gradient(#2c2e34,#222329)}
 .calendar-gutter{align-self:center;text-align:center;font-size:18px;font-weight:700}
 .calendar-scroll{flex:1;min-height:70px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
@@ -661,6 +661,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-edit-error{color:#ffb5ad}
 @media(max-width:700px){
  .task-calendar .app{padding-inline:6px}
+ .calendar-dates .calendar-day{padding-block:7.5px}
  .calendar-dates{grid-template-columns:repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:6px}
  .calendar-gutter{display:none}
  .calendar-grid{grid-template-columns:var(--calendar-time-width) minmax(0,1fr)}
