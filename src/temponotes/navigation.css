@@ -685,6 +685,6 @@ html body #root .task-calendar :is(button,input,select,textarea){
 }
 @media(min-width:951px){
  .calendar-scroll{scrollbar-width:none}
- .task-calendar .calendar-controls{padding-inline:56px 0;margin-bottom:17px}
+ .task-calendar .calendar-controls{padding-inline-end:56px;margin-bottom:17px}
 }
 
