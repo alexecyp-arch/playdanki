@@ -8,6 +8,7 @@ const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
 const monthOf=day=>day.slice(0,7);
 const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
@@ -30,9 +31,19 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   <div class="note-tools"></div>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>
-   <label class="sr-only" for="calendar-date">Choose calendar date</label><input id="calendar-date" type="date">
+   <button id="calendar-date" type="button" aria-haspopup="dialog" aria-controls="calendar-picker"></button>
    <button type="button" class="calendar-next" aria-label="Next week">›</button>
   </div>
+  <dialog id="calendar-picker" class="delete-confirm calendar-picker" aria-label="Choose calendar date">
+   <button type="button" class="calendar-popup-close" aria-label="Close date picker">×</button>
+   <div class="calendar-picker-controls">
+    <button type="button" data-month-step="-1" aria-label="Previous month">‹</button>
+    <select aria-label="Month"></select>
+    <input type="number" aria-label="Year" min="1000" max="9999">
+    <button type="button" data-month-step="1" aria-label="Next month">›</button>
+   </div>
+   <div class="calendar-picker-grid"></div>
+  </dialog>
   <div class="calendar-scroll" tabindex="0" aria-label="30-minute time slots"><div class="calendar-dates" aria-label="Days of the week"></div><div class="calendar-grid"></div></div>
   <p class="calendar-message" role="status" hidden></p>
   <dialog class="delete-confirm calendar-editor" aria-labelledby="calendar-editor-title">
@@ -59,7 +70,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    </div><p class="calendar-edit-error" role="alert" hidden></p>
   </dialog>
  </main></div>`;
- const $=s=>root.querySelector(s),dateInput=$('#calendar-date'),head=$('.calendar-dates'),grid=$('.calendar-grid'),scroller=$('.calendar-scroll'),editor=$('.calendar-editor');
+ const $=s=>root.querySelector(s),dateButton=$('#calendar-date'),head=$('.calendar-dates'),grid=$('.calendar-grid'),scroller=$('.calendar-scroll'),editor=$('.calendar-editor');
+ const picker=$('#calendar-picker'),pickerDays=$('.calendar-picker-grid'),pickerMonth=picker.querySelector('select'),pickerYear=picker.querySelector('input');
+ pickerMonth.innerHTML=Array.from({length:12},(_,i)=>`<option value="${i}">${monthLabel.format(new Date(2026,i,1))}</option>`).join('');
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
  const editText=$('#calendar-edit-text'),editError=$('.calendar-edit-error');
  let editTimer,labelFrame=0;
@@ -180,7 +193,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const current=today();
   const month=monthOf(selectedDay);
   const cutoff=hidePast&&week===weekOf(current)&&month===monthOf(current)?current:null;
-  if(cutoff&&selectedDay<cutoff){selectedDay=cutoff;dateInput.value=cutoff;initialScroll=true;}
+  if(cutoff&&selectedDay<cutoff){selectedDay=cutoff;initialScroll=true;}
+  const dateText=dateLabel.format(dateOf(selectedDay));
+  if(dateButton.textContent!==dateText){
+   dateButton.textContent=dateText;dateButton.setAttribute('aria-label','Choose calendar date, '+dateText);
+  }
   let visibleDays=0;
   for(const [day,heading] of headings){
    const active=day===selectedDay;
@@ -240,7 +257,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function chooseDay(day){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
   if(selectedDay!==day)initialScroll=true;
-  selectedDay=day;dateInput.value=day;
+  selectedDay=day;
   const start=weekOf(day);
   if(start!==week){
    week=start;target=null;unwatch.forEach(stop=>stop());slots=new Map();days=Array.from({length:7},(_,i)=>shift(week,i));mountWeek();
@@ -327,7 +344,43 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   overlap.show();
  }
  overlap.querySelector('.calendar-popup-close').onclick=()=>overlap.close();
- dateInput.addEventListener('change',()=>chooseDay(dateInput.value));
+ let pickerDate;
+ function renderPicker(){
+  const year=pickerDate.getFullYear(),month=pickerDate.getMonth(),first=(pickerDate.getDay()+6)%7;
+  pickerYear.value=year;pickerMonth.value=month;
+  picker.querySelector('[data-month-step="-1"]').disabled=year===1000&&month===0;
+  picker.querySelector('[data-month-step="1"]').disabled=year===9999&&month===11;
+  const cells=document.createDocumentFragment(),current=today();
+  for(const name of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']){
+   const label=part('calendar-picker-weekday','span');label.textContent=name;cells.append(label);
+  }
+  const count=new Date(year,month+1,0).getDate();
+  for(let n=1;n<=count;n++){
+   const key=localDay(new Date(year,month,n)),cell=button(String(n),'calendar-picker-day');
+   cell.dataset.day=key;cell.setAttribute('aria-label',dateLabel.format(dateOf(key)));
+   if(n===1)cell.style.gridColumnStart=String(first+1);
+   if(key===selectedDay)cell.setAttribute('aria-pressed','true');
+   if(key===current)cell.setAttribute('aria-current','date');
+   cells.append(cell);
+  }
+  pickerDays.replaceChildren(cells);
+ }
+ dateButton.onclick=()=>{
+  pickerDate=dateOf(monthOf(selectedDay)+'-01');renderPicker();picker.showModal();
+  pickerDays.querySelector('[aria-pressed="true"]')?.focus();
+ };
+ pickerMonth.onchange=()=>{pickerDate.setMonth(Number(pickerMonth.value));renderPicker();};
+ pickerYear.onchange=()=>{
+  if(pickerYear.value&&pickerYear.validity.valid)pickerDate.setFullYear(Number(pickerYear.value));
+  renderPicker();
+ };
+ picker.onclick=event=>{
+  const control=event.target.closest('button');
+  if(!control)return;
+  if(control.dataset.monthStep){pickerDate.setMonth(pickerDate.getMonth()+Number(control.dataset.monthStep));renderPicker();return;}
+  if(control.dataset.day)chooseDay(control.dataset.day);
+  picker.close();dateButton.focus();
+ };
  function changeWeek(direction){
   const monthDays=days.filter(day=>monthOf(day)===monthOf(selectedDay));
   const adjacent=shift(direction<0?monthDays[0]:monthDays.at(-1),direction);

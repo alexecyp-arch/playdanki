@@ -578,6 +578,16 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .task-calendar :is(input[type="date"],select){border:1px solid #383a40;background:#16171a;color:#ededf0;border-radius:4px;padding:4px 6px;font:inherit;font-size:12px}
 .calendar-controls{display:grid;flex:none;grid-template-columns:28px max-content 28px;justify-content:center;gap:6px;align-items:center;margin:8px 0 7px}
 .calendar-controls button{width:28px;height:26px;padding:0;border:1px solid #383a40;border-radius:4px;color:#ddd;background:#1b1c20;font-size:16px;line-height:1}
+.calendar-controls #calendar-date{position:relative;width:119px;height:30px;padding-right:15px;font-size:12px;white-space:nowrap}
+#calendar-date::after{content:"▾";position:absolute;right:8px;top:50%;transform:translateY(-50%)}
+.task-calendar .calendar-picker{width:min(310px,calc(100vw - 24px));padding:32px 12px 12px;background:#16171a;border-color:#393c42}
+.calendar-picker>.calendar-picker-controls{display:grid;grid-template-columns:30px minmax(0,1fr) 64px 30px;gap:4px;margin-bottom:8px}
+.calendar-picker-controls input{min-width:0;padding:4px;border:1px solid #383a40;border-radius:4px;background:#16171a;color:#ededf0;font:inherit}
+.calendar-picker>.calendar-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.calendar-picker-weekday{color:#abafb7;font-size:10px}
+.calendar-picker-grid .calendar-picker-day,.calendar-picker-controls button{padding:5px 0;border-radius:4px}
+.calendar-picker-day[aria-current="date"]{color:#8ce5a4}
+.calendar-picker-grid .calendar-picker-day[aria-pressed="true"]{border-color:#8ce5a4;background:#292b30}
 .calendar-dates,.calendar-grid{display:grid;grid-template-columns:var(--calendar-time-width) repeat(var(--calendar-days,7),minmax(0,1fr));gap:3px}
 .calendar-day[hidden],.calendar-column[hidden]{display:none!important}
 .calendar-dates,.calendar-scroll{background:#080809}
@@ -595,7 +605,7 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-grid{position:relative;--slot:29px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
 .calendar-hours{position:relative;background:#080809}
 .calendar-dates{column-gap:var(--calendar-day-gap)}
-.calendar-dates::after{content:"";grid-column:1/-1;height:4px;background:#563825 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22wood%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23704a32%22%2F%3E%3Cstop%20offset%3D%22.42%22%20stop-color%3D%22%23563825%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23382419%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.014%20.63%22%20numOctaves%3D%223%22%20seed%3D%2244%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23wood)%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cpath%20filter%3D%22url(%23grain)%22%20opacity%3D%22.29%22%20style%3D%22mix-blend-mode%3Aoverlay%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232b1a11%22%20stroke-opacity%3D%22.72%22%20stroke-width%3D%22.8%22%3E%3Cpath%20d%3D%22M0%204C72%205%20113%200%20160%204S274%208%20336%205%20423%202%20500%204M0%208C81%207%20100%2012%20138%2011S196%204%20242%207%20309%2013%20368%209%20437%206%20500%208M0%2013C60%2011%2097%2020%20151%2014S219%209%20257%2013%20327%2016%20373%2013%20446%2010%20500%2013M0%2016C63%2015%20110%2020%20154%2017S230%2013%20267%2016%20413%2015%20500%2016M137%2012q24-11%2056-3-29%2012-56%203Zm9-1q23-7%2040-3-19%208-40%203Zm9%200q15-5%2023-2-10%205-23%202ZM342%2010q16-6%2039-2-16%207-39%202Zm7%200q12-4%2023-2-11%204-23%202Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%202h500%22%20stroke%3D%22%23c09469%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M0%2018h500%22%20stroke%3D%22%2326160f%22%20opacity%3D%22.9%22%2F%3E%3C%2Fsvg%3E") left center / 500px 100% repeat-x;box-shadow:inset 0 1px #ae805b,inset 0 -1px #29190f,0 1px #21140d}
+.calendar-dates::after{content:"";grid-column:1/-1;translate:0 -1px;height:4px;background:#563825 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22wood%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23704a32%22%2F%3E%3Cstop%20offset%3D%22.42%22%20stop-color%3D%22%23563825%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23382419%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.014%20.63%22%20numOctaves%3D%223%22%20seed%3D%2244%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23wood)%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cpath%20filter%3D%22url(%23grain)%22%20opacity%3D%22.29%22%20style%3D%22mix-blend-mode%3Aoverlay%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232b1a11%22%20stroke-opacity%3D%22.72%22%20stroke-width%3D%22.8%22%3E%3Cpath%20d%3D%22M0%204C72%205%20113%200%20160%204S274%208%20336%205%20423%202%20500%204M0%208C81%207%20100%2012%20138%2011S196%204%20242%207%20309%2013%20368%209%20437%206%20500%208M0%2013C60%2011%2097%2020%20151%2014S219%209%20257%2013%20327%2016%20373%2013%20446%2010%20500%2013M0%2016C63%2015%20110%2020%20154%2017S230%2013%20267%2016%20413%2015%20500%2016M137%2012q24-11%2056-3-29%2012-56%203Zm9-1q23-7%2040-3-19%208-40%203Zm9%200q15-5%2023-2-10%205-23%202ZM342%2010q16-6%2039-2-16%207-39%202Zm7%200q12-4%2023-2-11%204-23%202Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%202h500%22%20stroke%3D%22%23c09469%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M0%2018h500%22%20stroke%3D%22%2326160f%22%20opacity%3D%22.9%22%2F%3E%3C%2Fsvg%3E") left center / 500px 100% repeat-x;box-shadow:inset 0 1px #ae805b,inset 0 -1px #29190f,0 1px #21140d}
 .calendar-column{position:relative;min-width:0}
 @media(min-width:701px){
  .calendar-column:not(:last-child)::after{content:"";position:absolute;inset:0 calc(-1 * var(--calendar-day-gap)) 0 auto;width:var(--calendar-day-gap);background:#080809;pointer-events:none}
@@ -685,6 +695,6 @@ html body #root .task-calendar :is(button,input,select,textarea){
 }
 @media(min-width:951px){
  .calendar-scroll{scrollbar-width:none}
- .task-calendar .calendar-controls{padding-inline-end:56px;margin-bottom:17px}
+ .task-calendar .calendar-controls{padding-inline-end:26px;margin-bottom:17px}
 }
 
