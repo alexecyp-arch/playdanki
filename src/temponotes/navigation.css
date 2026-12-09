@@ -603,7 +603,6 @@ html body #root .task-calendar :is(button,input,select,textarea){
 .calendar-tick{position:relative;height:var(--slot);font-size:12px;line-height:1;color:#abafb7;font-variant-numeric:tabular-nums}
 .calendar-tick:not(:first-child,:last-child)::after{content:"";position:absolute;top:0;left:100%;width:var(--calendar-day-gap);height:2px;background:var(--calendar-row-line);pointer-events:none}
 .calendar-tick span{position:absolute;top:0;right:4px;transform:translateY(-50%);white-space:nowrap}
-.calendar-tick:first-child span{transform:none}
 .calendar-tick:last-child{position:absolute;inset:auto 0 0;height:0}
 .calendar-tick.calendar-current-tick span{color:#8ce5a4;font-size:16px;font-weight:700}
 .calendar-current-tick span::after{content:"";position:absolute;right:calc(100% + 3px);top:50%;z-index:1;width:12px;height:16px;transform:translateY(-50%) scale(.5);transform-origin:right center;background:currentColor;clip-path:path("M3 .5Q.5-.5 .5 2.2V13.8Q.5 16.5 3 15.5L10.3 9.2Q11.7 8 10.3 6.8Z");pointer-events:none}

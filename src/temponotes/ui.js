@@ -105,8 +105,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const hours=part('calendar-hours');
  hours.setAttribute('aria-hidden','true');
  for(let slot=0;slot<=SLOTS_PER_DAY;slot++){
-  const tick=part('calendar-tick'),label=document.createElement('span');
-  label.textContent=hourLabel(slot%SLOTS_PER_DAY);tick.append(label);hours.append(tick);
+  const tick=part('calendar-tick');
+  if(slot>0&&slot<SLOTS_PER_DAY){
+   const label=document.createElement('span');
+   label.textContent=hourLabel(slot);tick.append(label);
+  }
+  hours.append(tick);
  }
  const clock=part('calendar-gutter');clock.textContent='TIME';
  let clockTimer,markedDay,markedSlot=-1;
