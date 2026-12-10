@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080809">
+  <title>Books Read</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Books Read</h1>
+      <nav class="page-links" aria-label="Page navigation">
+        <a href="/">IMEROLOGIO</a>
+        <a href="/weight-tracker/">W LOGS</a>
+        <a href="/games/">DANKI</a>
+      </nav>
+    </header>
+    <section id="book-log" hidden>
+      <dl class="book-counts">
+        <div><dt>Books read total</dt><dd id="total">0</dd></div>
+        <div><dt>This year</dt><dd id="year-total">0</dd></div>
+        <div><dt>This month</dt><dd id="month-total">0</dd></div>
+        <div><dt>This week</dt><dd id="week-total">0</dd></div>
+      </dl>
+      <button id="past-reads" type="button" aria-pressed="false">Add without a date</button>
+      <form id="book-form">
+        <input id="book-title" aria-label="Book title" placeholder="Book title" list="book-suggestions" maxlength="240" required>
+        <datalist id="book-suggestions"></datalist>
+        <button id="add-book" type="submit" disabled>Add</button>
+      </form>
+      <ol id="books"></ol>
+    </section>
+    <button id="sign-in" type="button" hidden>Sign in with Google</button>
+    <p id="books-status" role="status">Loading…</p>
+  </main>
+  <script id="auth-config" type="application/json">AUTH_CONFIG</script>
+  <script type="module" src="bootstrap.js"></script>
+</body>
+</html>

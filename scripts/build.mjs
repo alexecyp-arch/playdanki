@@ -15,7 +15,7 @@ import {triviaInfo} from './build-trivia.mjs';
 import {frenchWords,frenchSentences} from './build-french.mjs';
 import {languageInfo} from './build-languages.mjs';
 const root=new URL('../',import.meta.url);
-const runtimeFiles=['sleep-tracker/bootstrap.js','sleep-tracker/index.html','day-animal.js','day-animal.css','quiz.js','temponotes/runtime.js','atlas-navigation.js','cursor.css','temponotes/style.css','temponotes/navigation.css','german-voice.js','answer-voice.js','theme.js','theme.css','autumn-main.css','analytics.js','analytics-config.json','digit-span/best-score.mjs','digit-span/index.html','digit-span/style.css','digit-span/game.js','digit-span/model.mjs','account.js','cloud-state.mjs','private-routes.js','timebox-navigation.js','timebox/hub-ui.js','timebox/index.html','timebox/bootstrap.js','timebox/style.css','app.js','arithmetic.html','arithmetic-theme.css','card-navigation.js','game-months.js','game-months.css','goals/index.html','goals/bootstrap.js','goals/store.mjs','sections.js','programming.js','quant.js','study.css',...['day-timer.mjs','day-timer-ui.js','calendar-store.mjs','daily-notes.mjs','calendar.mjs','bootstrap.js','confirm-delete.js','locked-crypto.mjs','locked-store.mjs','locked-ui.js','locked-order.mjs','timebox-model.mjs','timebox-store.mjs','timebox-ui.js','ui.js','fortuna.js','notes-store.mjs','eternal-ui.js','eternal.mjs','note-order.mjs','selection.mjs','cloud-selection.mjs','private-page-navigation.js','autumn.js','autumn.css','autumn-leaf.svg','autumn-oak.svg','autumn-birch.svg','season-snow.svg','season-flower.svg'].map(f=>'temponotes/'+f),...['sleep.mjs','sleep-ui.js','monthly-counts.mjs','protein-tracker.mjs','calories.mjs','bootstrap.js','store.mjs','model.mjs','chart.mjs','style.css','index.html'].map(f=>'weight-tracker/'+f)];
+const runtimeFiles=['sleep-tracker/bootstrap.js','sleep-tracker/index.html','day-animal.js','day-animal.css','quiz.js','temponotes/runtime.js','atlas-navigation.js','cursor.css','temponotes/style.css','temponotes/navigation.css','german-voice.js','answer-voice.js','theme.js','theme.css','autumn-main.css','analytics.js','analytics-config.json','digit-span/best-score.mjs','digit-span/index.html','digit-span/style.css','digit-span/game.js','digit-span/model.mjs','account.js','cloud-state.mjs','private-routes.js','timebox-navigation.js','timebox/hub-ui.js','timebox/index.html','timebox/bootstrap.js','timebox/style.css','app.js','arithmetic.html','arithmetic-theme.css','card-navigation.js','game-months.js','game-months.css','books-read/index.html','books-read/bootstrap.js','books-read/style.css','books-read/catalog.mjs','sections.js','programming.js','quant.js','study.css',...['day-timer.mjs','day-timer-ui.js','calendar-store.mjs','daily-notes.mjs','calendar.mjs','bootstrap.js','confirm-delete.js','locked-crypto.mjs','locked-store.mjs','locked-ui.js','locked-order.mjs','timebox-model.mjs','timebox-store.mjs','timebox-ui.js','ui.js','fortuna.js','notes-store.mjs','eternal-ui.js','eternal.mjs','note-order.mjs','selection.mjs','cloud-selection.mjs','private-page-navigation.js','autumn.js','autumn.css','autumn-leaf.svg','autumn-oak.svg','autumn-birch.svg','season-snow.svg','season-flower.svg'].map(f=>'temponotes/'+f),...['sleep.mjs','sleep-ui.js','monthly-counts.mjs','protein-tracker.mjs','calories.mjs','bootstrap.js','store.mjs','model.mjs','chart.mjs','style.css','index.html'].map(f=>'weight-tracker/'+f)];
 const runtimeVersion=createHash('sha256').update((await Promise.all(runtimeFiles.map(f=>fs.readFile(new URL('src/'+f,root),'utf8')))).join('\n')+atlasVersion).digest('hex').slice(0,12);
 let html=await fs.readFile(new URL('src/index.html',root),'utf8');
 const css=await fs.readFile(new URL('src/style.css',root),'utf8');
@@ -122,20 +122,21 @@ await fs.rm(new URL('dist/credits.txt',root),{force:true});
 console.log(JSON.stringify({words:coreDeckInfo["german-word"].count,sentences:coreDeckInfo.sentence.count,frenchWords:coreDeckInfo["french-word"].count,frenchSentences:coreDeckInfo["french-sentence"].count,kana:kanaEntries.length,kanji:kanjiEntries.length,economics:economicsEntries.length,htmlBytes:Buffer.byteLength(html),compressedBytes:gzipSync(html).length}));
 
 for(const name of ['game-months.js','game-months.css'])await fs.copyFile(new URL('src/'+name,root),new URL('dist/'+name,root));
-await fs.mkdir(new URL('dist/plans/',root),{recursive:true});
-const goalsHtml=(await fs.readFile(new URL('src/goals/index.html',root),'utf8'))
+await fs.mkdir(new URL('dist/books-read/',root),{recursive:true});
+const booksHtml=(await fs.readFile(new URL('src/books-read/index.html',root),'utf8'))
  .replace('AUTH_CONFIG',JSON.stringify(authConfig))
+ .replace('href="style.css"','href="style.css?v='+runtimeVersion+'"')
  .replace('src="bootstrap.js"','src="bootstrap.js?v='+runtimeVersion+'"');
-await fs.writeFile(new URL('dist/plans/index.html',root),addPrivateRoutes(goalsHtml));
-const goalsBoot=(await fs.readFile(new URL('src/goals/bootstrap.js',root),'utf8'))
+await fs.writeFile(new URL('dist/books-read/index.html',root),addPrivateRoutes(booksHtml));
+const booksBoot=(await fs.readFile(new URL('src/books-read/bootstrap.js',root),'utf8'))
  .replace(/from '(\.{1,2}\/[^']+\.mjs)'/g,(_,path)=>"from '"+path+'?v='+runtimeVersion+"'");
-await fs.writeFile(new URL('dist/plans/bootstrap.js',root),goalsBoot);
-await fs.copyFile(new URL('src/goals/store.mjs',root),new URL('dist/plans/store.mjs',root));
-for(const route of ['monthly-logs','goals','targets']){
+await fs.writeFile(new URL('dist/books-read/bootstrap.js',root),booksBoot);
+for(const file of ['style.css','catalog.mjs'])await fs.copyFile(new URL('src/books-read/'+file,root),new URL('dist/books-read/'+file,root));
+for(const route of ['monthly-logs','goals','targets','plans']){
  const legacy=new URL('dist/'+route+'/',root);
  await fs.mkdir(legacy,{recursive:true});
  for(const file of ['bootstrap.js','store.mjs'])await fs.rm(new URL(file,legacy),{force:true});
- await fs.writeFile(new URL('index.html',legacy),'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PLANS</title><meta http-equiv="refresh" content="0;url=/plans/"><link rel="canonical" href="/plans/"></head><body><a href="/plans/" aria-label="Plans"><span class="plan-icon" aria-hidden="true"></span></a></body></html>');
+ await fs.writeFile(new URL('index.html',legacy),'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Books Read</title><meta http-equiv="refresh" content="0;url=/books-read/"><link rel="canonical" href="/books-read/"></head><body><a href="/books-read/">Books Read</a></body></html>');
 }
 await fs.cp(new URL('src/book-reader/',root),new URL('dist/book-reader/',root),{recursive:true});
 const {buildShared}=await import('./build-shared.mjs');await buildShared(root);

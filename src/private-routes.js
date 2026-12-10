@@ -3,7 +3,7 @@
   const routes = new Map([
     ['/', {id: 'notes', title: 'IMEROLOGIO'}],
     ['/weight-tracker/', {id: 'weight', title: 'W LOGS'}],
-    ['/plans/', {id: 'planner', title: 'PLANS'}],
+    ['/books-read/', {id: 'planner', title: 'Books Read'}],
     ['/sleep-tracker/', {id: 'sleep', title: 'S LOGS', warm: false}],
   ]);
   const links = '.home-page-links a, #notes-navigation a, header .page-links a';

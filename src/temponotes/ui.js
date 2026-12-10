@@ -2,6 +2,7 @@ import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
 import {mountLocked} from './locked-ui.js';
 import {daySlots,SLOTS_PER_DAY} from './calendar-store.mjs';
+import {confirmDelete} from './confirm-delete.js';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
 const weekOf=day=>shift(day,-(new Date(day+'T12:00:00').getDay()+6)%7);
@@ -23,6 +24,7 @@ const colorOptions=Object.entries(palette).map(([id,[label]])=>`<option value="$
 
 const button=(label,cls)=>Object.assign(document.createElement('button'),{type:'button',textContent:label,className:cls});
 const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className:cls});
+const closeIcon='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 
 export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
@@ -30,17 +32,17 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   <h1 class="sr-only">IMEROLOGIO</h1>
   <div class="note-tools"></div>
   <div class="calendar-controls">
-   <button type="button" class="calendar-prev" aria-label="Previous week">‹</button>
+   <button type="button" class="calendar-prev" aria-label="Previous week"></button>
    <button id="calendar-date" type="button" aria-haspopup="dialog" aria-controls="calendar-picker"></button>
-   <button type="button" class="calendar-next" aria-label="Next week">›</button>
+   <button type="button" class="calendar-next" aria-label="Next week"></button>
   </div>
   <dialog id="calendar-picker" class="delete-confirm calendar-picker" aria-label="Choose calendar date">
-   <button type="button" class="calendar-popup-close" aria-label="Close date picker">×</button>
+   <button type="button" class="calendar-popup-close" aria-label="Close date picker">${closeIcon}</button>
    <div class="calendar-picker-controls">
-    <button type="button" data-month-step="-1" aria-label="Previous month">‹</button>
+    <button type="button" data-month-step="-1" aria-label="Previous month"></button>
     <select aria-label="Month"></select>
     <input type="number" aria-label="Year" min="1000" max="9999">
-    <button type="button" data-month-step="1" aria-label="Next month">›</button>
+    <button type="button" data-month-step="1" aria-label="Next month"></button>
    </div>
    <div class="calendar-picker-grid"></div>
   </dialog>
@@ -57,16 +59,15 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    </form>
   </dialog>
   <dialog class="delete-confirm calendar-overlap" aria-labelledby="calendar-overlap-title">
-   <button type="button" class="calendar-popup-close" aria-label="Close overlapping tasks">×</button>
+   <button type="button" class="calendar-popup-close" aria-label="Close overlapping tasks">${closeIcon}</button>
    <h2 id="calendar-overlap-title"></h2><ul></ul>
   </dialog>
   <dialog class="delete-confirm calendar-details" aria-labelledby="calendar-details-title">
-   <button type="button" class="calendar-popup-close" data-action="close" aria-label="Close task">×</button>
+   <button type="button" class="calendar-popup-close" data-action="close" aria-label="Close task">${closeIcon}</button>
    <h2 id="calendar-details-title"></h2><label class="sr-only" for="calendar-edit-text">Task text</label>
    <textarea id="calendar-edit-text" maxlength="10000" rows="3" required></textarea><p class="calendar-duration"></p>
    <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
    <button type="button" data-action="delete">DELETE</button>
-   <button type="button" data-action="complete">COMPLETE</button>
    </div><p class="calendar-edit-error" role="alert" hidden></p>
   </dialog>
  </main></div>`;
@@ -87,12 +88,19 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    labelFrame=0;
    const labels=grid.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview');
    for(const label of labels)label.style.removeProperty('font-size');
-   const compressed=[];
+   const multiline=[],wrappedSize=12,wrappedHeight=2*wrappedSize;
    for(const label of labels){
-    const available=label.clientWidth,needed=label.scrollWidth;
-    if(!available||needed<=available)continue;
+    const needed=label.scrollHeight;
+    if(!label.clientWidth||!needed)continue;
     const size=parseFloat(getComputedStyle(label).fontSize);
-    compressed.push([label,size*Math.max(.65,available/needed)]);
+    if(needed<=size+1)continue;
+    multiline.push([label,size]);
+   }
+   for(const [label] of multiline)label.style.fontSize=wrappedSize+'px';
+   const compressed=[];
+   for(const [label,size] of multiline){
+    const height=label.scrollHeight;
+    if(height>wrappedHeight+1)compressed.push([label,Math.max(size*.65,wrappedSize*wrappedHeight/height)]);
    }
    for(const [label,size] of compressed)label.style.fontSize=size+'px';
   });
@@ -109,7 +117,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const trash=part('calendar-trash');
  trash.setAttribute('role','img');trash.setAttribute('aria-label','Drag a task here to delete it');trash.title='Drag a task here to delete it';
  trash.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>';
- $('.note-tools').append(trash);
+ pastToggle.before(trash);
  pastToggle.onclick=()=>{
   hidePast=!hidePast;pastToggle.setAttribute('aria-pressed',String(hidePast));
   try{localStorage.setItem(hidePastKey,hidePast?'on':'off');}catch{}
@@ -312,7 +320,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(overlap.open)overlap.close();
   await save({changes:moveGroup(item,to)});
  }
- function deleteDragged(item){
+ async function deleteDragged(item){
+  const message=item.members.length===1?'Are you sure you want to delete this task?':'Are you sure you want to delete these '+item.members.length+' tasks?';
+  if(!await confirmDelete(message,options.signal))return;
   if(overlap.open)overlap.close();
   return save({changes:item.members.map(({start,entry})=>({entry,from:{day:item.from.day,slot:start},skipOccurrence:!!entry.eternal}))});
  }
@@ -326,7 +336,6 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   editText.value=viewing.body;editError.hidden=true;
   dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
-  dialog.querySelector('[data-action="complete"]').hidden=!!entry.eternal;
   dialog.querySelector('[data-action="delete"]').title=entry.eternal?'Delete this occurrence':'Delete task';
   dialog.showModal();
  }
@@ -534,9 +543,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  dialog.onclick=async event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action||!viewing)return;
   if(action==='close'){closeDetails();return;}
+  if(!await confirmDelete('Are you sure you want to delete this task?',options.signal)||!viewing)return;
   const {day,slot,entry}=viewing;
   clearTimeout(editTimer);viewing=null;dialog.close();
-  await save({entry,from:{day,slot},skipOccurrence:action==='delete'&&!!entry.eternal});
+  await save({entry,from:{day,slot},skipOccurrence:!!entry.eternal});
  };
  function closeDetails(){
   void saveDetails();
