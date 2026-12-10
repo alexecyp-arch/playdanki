@@ -7,22 +7,22 @@
   <title>Books Read</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="books-read-page">
   <main>
     <header>
-      <h1>Books Read</h1>
       <nav class="page-links" aria-label="Page navigation">
         <a href="/">IMEROLOGIO</a>
         <a href="/weight-tracker/">W LOGS</a>
         <a href="/games/">DANKI</a>
       </nav>
+      <h1>Books Read</h1>
     </header>
     <section id="book-log" hidden>
       <dl class="book-counts">
-        <div><dt>Books read total</dt><dd id="total">0</dd></div>
-        <div><dt>This year</dt><dd id="year-total">0</dd></div>
-        <div><dt>This month</dt><dd id="month-total">0</dd></div>
+        <div class="book-count-total"><dt>Books read total</dt><dd id="total">0</dd></div>
         <div><dt>This week</dt><dd id="week-total">0</dd></div>
+        <div><dt>This month</dt><dd id="month-total">0</dd></div>
+        <div><dt>This year</dt><dd id="year-total">0</dd></div>
       </dl>
       <button id="past-reads" type="button" aria-pressed="false">Add without a date</button>
       <form id="book-form">

@@ -115,8 +115,11 @@
 #locked-panel .locked-close{border:0;background:transparent;padding:0 3px;font-size:24px;line-height:20px}
 .composer #locked-panel form{display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:none;border:0;padding:0;background:none}
 #locked-panel input{font:700 13px Arial,Helvetica,sans-serif;min-width:0;flex:1;padding:9px 10px;background:#1e1f23;color:#fff;border:1px solid #696a73;border-radius:0}
-.locked-tabs-row{display:flex;align-items:center;gap:7px;margin-bottom:8px}.locked-tabs{display:flex;overflow-x:auto;gap:5px;flex:1;scrollbar-width:thin}
-#locked-panel .locked-tabs button{min-width:32px;font-size:11px;flex-shrink:0}.locked-tabs [aria-selected=true]{border-color:#b58aff!important;background:#494052!important}
+.locked-tabs-column,.locked-editor{display:flex;flex-direction:column;min-width:0;min-height:0}
+.locked-tabs-column{gap:7px}
+.locked-tabs{display:flex;flex-direction:column;gap:5px;flex:1;scrollbar-width:thin}
+#locked-panel .locked-tabs button{min-width:0;width:100%;font-size:11px;flex-shrink:0;text-align:left;overflow-wrap:anywhere}.locked-tabs [aria-selected=true]{border-color:#b58aff!important;background:#494052!important}
+#locked-panel #locked-section-name{width:100%;flex:none;margin-bottom:8px}
 #locked-panel .locked-add{width:32px;height:30px;font-size:20px;line-height:16px;padding:0;flex-shrink:0}
 #locked-text{display:block;resize:vertical;width:100%;height:320px;min-height:180px;max-height:55dvh;padding:12px;background:#141519;border:1px solid #606169;color:#fff;font:700 14px/1.6 Arial,Helvetica,sans-serif;letter-spacing:0;overflow:auto}
 #locked-panel .locked-password-toggle{margin-top:10px}.composer #locked-panel .locked-change-form{margin-top:10px}
@@ -141,8 +144,8 @@
 /* Full-screen notebook, with the writing area taking all remaining space. */
 .note-tools:has(#locked-panel:not([hidden])){z-index:100}
 #locked-panel{position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;padding:16px;z-index:100;display:flex;flex-direction:column;overflow:auto}
-#locked-panel header,.locked-tabs-row,.locked-password-toggle,.locked-change-form,.locked-status,.locked-login{flex-shrink:0}
-.locked-content{display:flex;flex-direction:column;flex:1;min-height:0}
+#locked-panel header,.locked-password-toggle,.locked-change-form,.locked-status,.locked-login{flex-shrink:0}
+.locked-content{display:grid;grid-template-columns:clamp(78px,27vw,210px) minmax(0,1fr);gap:10px;flex:1;min-height:0}
 #locked-text{flex:1;height:auto;min-height:100px;max-height:none;resize:none}
 .timebox-card,.timebox-card.running{transition:transform .035s ease-out,box-shadow .035s ease-out}
 @media(max-width:760px){
@@ -202,7 +205,7 @@
 @media(max-width:600px){.danki-return{width:5.9rem;height:2.43rem;font-size:.65rem;transform:scale(.65);transform-origin:top right}}
 
 /* Compact notebook actions leave the writing area wide open. */
-.locked-actions{display:flex;gap:8px;flex-shrink:0;margin-top:8px}
+.locked-actions{display:flex;flex-wrap:wrap;gap:8px;flex-shrink:0;margin-top:8px}
 #locked-panel .locked-actions button{width:auto;align-self:flex-start;margin:0;padding:5px 8px;font-size:9px}
 .composer #locked-panel .locked-change-form{width:min(420px,100%);align-self:flex-start;gap:6px}
 #locked-panel .locked-change-form input{width:140px;flex:1 1 120px;padding:6px 8px;font-size:11px}
@@ -267,7 +270,7 @@
 }
 
 /* Notebook tabs scroll sideways only; leave room for their raised edges. */
-.locked-tabs{min-width:0;overflow-x:auto;overflow-y:hidden;align-items:center;padding-block:2px 5px;overscroll-behavior-x:contain;touch-action:pan-x}
+.locked-tabs{min-width:0;overflow-x:hidden;overflow-y:auto;padding:2px 6px 5px 0;overscroll-behavior-y:contain;touch-action:pan-y}
 #locked-panel .locked-tabs button{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #locked-panel .locked-tabs .locked-tab-dragging{opacity:.55;cursor:grabbing}
 #locked-panel .locked-tabs .locked-tab-target{outline:2px solid #b58aff;outline-offset:-2px}
@@ -698,6 +701,6 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 }
 @media(min-width:951px){
  .calendar-scroll{scrollbar-width:none}
- .task-calendar .calendar-controls{padding-inline-end:26px;margin-bottom:17px}
+ .task-calendar .calendar-controls{padding-inline-start:4px;margin-bottom:17px}
 }
 

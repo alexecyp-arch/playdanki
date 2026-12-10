@@ -9,7 +9,7 @@ class El extends EventTarget{
  focus(){document.activeElement=this}setSelectionRange(a,b){this.selectionStart=a;this.selectionEnd=b}remove(){}
 }
 const elements=new Map();
-for(const s of ['#locked-toggle','#locked-panel','.locked-login','#locked-password','.locked-content','#locked-text','.locked-tabs','.locked-change-form','.locked-status','.locked-open','.locked-add','.locked-password-toggle','.locked-delete','.locked-close','#locked-old-password','#locked-new-password','.note-tools'])elements.set(s,new El());
+for(const s of ['#locked-toggle','#locked-panel','.locked-login','#locked-password','.locked-content','#locked-text','#locked-section-name','.locked-tabs','.locked-change-form','.locked-status','.locked-open','.locked-add','.locked-password-toggle','.locked-delete','.locked-close','#locked-old-password','#locked-new-password','.note-tools'])elements.set(s,new El());
 elements.get('#locked-panel').hidden=true;elements.get('.locked-content').hidden=true;
 const document=new El();document.createElement=()=>new El();const window=new El();let notify;
 const data=cryptoHelpers.emptyLockedNotes();data.tabs[0].text='FIRST LINE\nLAST LINE';

@@ -4,7 +4,8 @@ const bytes=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
 const aad=uid=>encoder.encode('playdanki-locked-notes:v1:'+uid);
 export function validPassword(password){return typeof password==='string'&&password.length>=1&&password.length<=1024;}
 export function emptyLockedNotes(){return {tabs:[{id:crypto.randomUUID(),text:''}]};}
-export function validateNotes(data){if(!data||!Array.isArray(data.tabs)||data.tabs.length<1||data.tabs.length>100||data.tabs.some(t=>!t||typeof t.id!=='string'||!/^[0-9a-f-]{36}$/i.test(t.id)||typeof t.text!=='string'||t.text.length>4000000)||new Set(data.tabs.map(t=>t.id)).size!==data.tabs.length)throw Error('INVALID LOCKED NOTES');return data;}
+export const LOCKED_NOTE_NAME_LIMIT=80;
+export function validateNotes(data){if(!data||!Array.isArray(data.tabs)||data.tabs.length<1||data.tabs.length>100||data.tabs.some(t=>!t||typeof t.id!=='string'||!/^[0-9a-f-]{36}$/i.test(t.id)||typeof t.text!=='string'||t.text.length>4000000||(t.name!==undefined&&(typeof t.name!=='string'||t.name.length>LOCKED_NOTE_NAME_LIMIT)))||new Set(data.tabs.map(t=>t.id)).size!==data.tabs.length)throw Error('INVALID LOCKED NOTES');return data;}
 export function parseEnvelope(value){
  const e=typeof value==='string'?JSON.parse(value):value;
  if(!e||e.format!==1||e.iterations!==iterations||typeof e.salt!=='string'||typeof e.iv!=='string'||typeof e.ciphertext!=='string'||e.ciphertext.length>6000000||bytes(e.salt).length!==16||bytes(e.iv).length!==12||bytes(e.ciphertext).length<16)throw Error('COULD NOT READ LOCKED NOTES');return e;
