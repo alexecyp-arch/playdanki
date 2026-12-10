@@ -126,10 +126,12 @@ await fs.mkdir(new URL('dist/books-read/',root),{recursive:true});
 const booksHtml=(await fs.readFile(new URL('src/books-read/index.html',root),'utf8'))
  .replace('AUTH_CONFIG',JSON.stringify(authConfig))
  .replace('href="style.css"','href="style.css?v='+runtimeVersion+'"')
- .replace('src="bootstrap.js"','src="bootstrap.js?v='+runtimeVersion+'"');
+ .replace('src="bootstrap.js"','src="bootstrap.js?v='+runtimeVersion+'"')
+ .replace('</head>','<style>'+await fs.readFile(new URL('src/autumn-main.css',root),'utf8')+'</style></head>')
+ .replace('</body>','<script defer src="/temponotes/autumn.js?v='+runtimeVersion+'"></script></body>');
 await fs.writeFile(new URL('dist/books-read/index.html',root),addPrivateRoutes(booksHtml));
 const booksBoot=(await fs.readFile(new URL('src/books-read/bootstrap.js',root),'utf8'))
- .replace(/from '(\.{1,2}\/[^']+\.mjs)'/g,(_,path)=>"from '"+path+'?v='+runtimeVersion+"'");
+ .replace(/from '(\.{1,2}\/[^']+\.(?:mjs|js))'/g,(_,path)=>"from '"+path+'?v='+runtimeVersion+"'");
 await fs.writeFile(new URL('dist/books-read/bootstrap.js',root),booksBoot);
 for(const file of ['style.css','catalog.mjs'])await fs.copyFile(new URL('src/books-read/'+file,root),new URL('dist/books-read/'+file,root));
 for(const route of ['monthly-logs','goals','targets','plans']){

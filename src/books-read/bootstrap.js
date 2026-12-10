@@ -2,6 +2,7 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {getFirestore,doc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import {localDay} from '../temponotes/eternal.mjs';
+import {confirmDelete} from '../temponotes/confirm-delete.js';
 import {bookTitles} from './catalog.mjs';
 
 const $=id=>document.getElementById(id);
@@ -42,14 +43,24 @@ function paint(account,rows,revision,ready){
  if(!active(account)||revision<account.revision)return;
  account.revision=revision;account.ready=ready;account.rows=rows;
  const entries=document.createDocumentFragment();
- for(const row of rows){
-  const item=document.createElement('li');item.textContent=row.title;entries.append(item);
- }
- list.replaceChildren(entries);counts();add.disabled=!ready||account.saving;
+ rows.forEach((row,index)=>{
+  const item=document.createElement('li'),content=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
+  content.className='book-row';
+  label.textContent=row.title;
+  remove.type='button';remove.className='book-remove';remove.dataset.index=index;
+  remove.textContent='×';remove.setAttribute('aria-label','Delete '+row.title);
+  content.append(label,remove);item.append(content);entries.append(item);
+ });
+ list.replaceChildren(entries);counts();controls(account);
+}
+function controls(account){
+ const disabled=!account.ready||account.saving;
+ add.disabled=disabled;
+ for(const button of list.querySelectorAll('button'))button.disabled=disabled;
 }
 function clear(){
  window.dispatchEvent(new Event('danki-private-auth-clearing'));
- session?.stop?.();session=null;clearTimeout(midnightTimer);
+ session?.cancel.abort();session?.stop?.();session=null;clearTimeout(midnightTimer);
  panel.hidden=true;list.replaceChildren();title.value='';add.disabled=true;
 }
 beforeAuthStateChanged(auth,clear);
@@ -60,7 +71,7 @@ onAuthStateChanged(auth,user=>{
  clear();signIn.hidden=!!user;
  window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));
  if(!user){status.textContent='Sign in to see your book list.';return;}
- const account={uid:user.uid,ref:doc(db,'users',user.uid,'progress','books-read'),rows:[],revision:-1,ready:false,saving:false,past:false};
+ const account={uid:user.uid,ref:doc(db,'users',user.uid,'progress','books-read'),rows:[],revision:-1,ready:false,saving:false,past:false,cancel:new AbortController()};
  session=account;
  try{account.past=localStorage.getItem('danki:books-read:past:'+account.uid)==='true';}catch{}
  past.setAttribute('aria-pressed',String(account.past));
@@ -71,8 +82,8 @@ onAuthStateChanged(auth,user=>{
    const data=snapshot.data(),ready=!snapshot.metadata?.fromCache;
    paint(account,readBooks(data),data?.revision??0,ready);
    status.textContent=ready?'':'Waiting to sync…';
-  }catch{status.textContent='Could not read the book list.';add.disabled=true;account.ready=false;}
- },()=>{if(active(account)){status.textContent='Could not load your books.';add.disabled=true;account.ready=false;}});
+  }catch{status.textContent='Could not read the book list.';account.ready=false;controls(account);}
+ },()=>{if(active(account)){status.textContent='Could not load your books.';account.ready=false;controls(account);}});
 });
 signIn.onclick=async()=>{
  signIn.disabled=true;
@@ -85,21 +96,44 @@ past.onclick=()=>{
  account.past=!account.past;past.setAttribute('aria-pressed',String(account.past));
  try{localStorage.setItem('danki:books-read:past:'+account.uid,String(account.past));}catch{}
 };
-form.onsubmit=async event=>{
- event.preventDefault();
- const account=session,name=title.value.trim();
- if(!account?.ready||account.saving||!name||name.length>240)return;
- const book={title:name,readOn:account.past?null:localDay(new Date())};
- account.saving=true;add.disabled=true;status.textContent='';
+const changedList='The book list changed. Please try again.';
+async function updateBooks(account,change,errorMessage){
+ if(!active(account)||!account.ready||account.saving)return false;
+ account.saving=true;controls(account);status.textContent='';
  try{
   const result=await runTransaction(db,async tx=>{
    const snapshot=await tx.get(account.ref);if(!active(account))throw Error('The account changed.');
-   const data=snapshot.data(),rows=[...readBooks(data),book],revision=(data?.revision??0)+1,value=JSON.stringify(rows);
+   const data=snapshot.data(),previous=data?.revision??0,rows=change(readBooks(data),previous),revision=previous+1,value=JSON.stringify(rows);
    if(value.length>700000)throw Error('The book list is full.');
    tx.set(account.ref,{value,revision,version:1,updatedAt:serverTimestamp()});
    return {rows,revision};
   });
-  if(active(account)){paint(account,result.rows,result.revision,true);if(title.value.trim()===name)title.value='';title.focus();}
- }catch(error){if(active(account))status.textContent=error.message==='The book list is full.'?error.message:'Could not add that book. Try again.';}
- finally{if(active(account)){account.saving=false;add.disabled=!account.ready;}}
+  if(!active(account))return false;
+  paint(account,result.rows,result.revision,true);return true;
+ }catch(error){
+  if(active(account))status.textContent=[changedList,'The book list is full.'].includes(error.message)?error.message:errorMessage;
+  return false;
+ }finally{if(active(account)){account.saving=false;controls(account);}}
+}
+form.onsubmit=async event=>{
+ event.preventDefault();
+ const account=session,name=title.value.trim();
+ if(!account||!name||name.length>240)return;
+ const book={title:name,readOn:account.past?null:localDay(new Date())};
+ if(await updateBooks(account,rows=>[...rows,book],'Could not add that book. Try again.')){
+  if(title.value.trim()===name)title.value='';
+  title.focus();
+ }
+};
+list.onclick=async event=>{
+ const remove=event.target.closest('.book-remove'),account=session;
+ if(!remove||!account?.ready||account.saving)return;
+ const index=Number(remove.dataset.index),book=account.rows[index],revision=account.revision;
+ if(!book||!await confirmDelete('Delete “'+book.title+'” from Books Read?',account.cancel.signal))return;
+ if(await updateBooks(account,(rows,current)=>{
+  if(current!==revision)throw Error(changedList);
+  return rows.filter((_,position)=>position!==index);
+ },'Could not delete that book. Try again.')){
+  (list.querySelector('[data-index="'+index+'"]')||list.querySelector('li:last-child button')||title).focus();
+ }
 };
