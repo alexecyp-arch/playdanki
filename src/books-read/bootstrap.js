@@ -48,7 +48,8 @@ function paint(account,rows,revision,ready){
   content.className='book-row';
   label.textContent=row.title;
   remove.type='button';remove.className='book-remove';remove.dataset.index=index;
-  remove.textContent='×';remove.setAttribute('aria-label','Delete '+row.title);
+  remove.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  remove.setAttribute('aria-label','Delete '+row.title);
   content.append(label,remove);item.append(content);entries.append(item);
  });
  list.replaceChildren(entries);counts();controls(account);
