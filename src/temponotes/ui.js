@@ -134,7 +134,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   }
   hours.append(tick);
  }
- const clock=part('calendar-gutter');clock.textContent='TIME';
+ const gutter=part('calendar-gutter');gutter.setAttribute('aria-hidden','true');
  let clockTimer,markedDay,markedSlot=-1;
  function markCurrentTime(){
   clearTimeout(clockTimer);
@@ -183,7 +183,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function mountWeek(){
   const headers=document.createDocumentFragment(),body=document.createDocumentFragment();
   columns.clear();headings.clear();dirty.clear();displayed.clear();dueByDay.clear();
-  headers.append(clock);body.append(hours);
+  headers.append(gutter);body.append(hours);
   for(const day of days){
    const heading=button('','calendar-day');
    for(const {type,value} of weekday.formatToParts(dateOf(day))){
