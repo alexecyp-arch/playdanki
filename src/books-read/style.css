@@ -29,11 +29,13 @@ button:disabled{opacity:.55;cursor:default}
 #book-import-form label{font-size:13px}
 #book-import-text{width:100%;padding:8px;border:1px solid #675343;border-radius:4px;background:#100e0d;color:#fff4df;font:inherit;resize:vertical}
 #import-books{justify-self:end}
-#books{padding:7px 13px 7px 38px;margin:16px 0 0;border:1px solid #675343;border-radius:6px;background:#171410;box-shadow:0 4px 10px #000a;font-size:clamp(18px,4vw,21px);font-weight:700}
+#books{padding-block:7px;padding-inline:calc(4ch + 18px) 13px;margin:16px -6px 0;border:1px solid #675343;border-radius:6px;background:#171410;box-shadow:0 4px 10px #000a;font-size:clamp(18px,4vw,21px);font-weight:700}
+@media(min-width:760px){#books{margin-inline:-24px}}
 #books:empty{display:none}
 #books li{padding:8px 2px;overflow-wrap:anywhere}
 #books li+li{border-top:1px solid #524333}
 .book-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.book-row span{min-width:0}
 .books-read-page button.book-remove{display:grid;place-items:center;flex:none;width:30px;height:30px;min-height:30px;padding:0}
 .book-remove svg{width:16px;height:16px}
 .books-read-page .delete-confirm{width:min(360px,calc(100% - 32px));padding:16px;border:1px solid #675343;border-radius:6px;background:#171410;color:#fff4df;box-shadow:0 7px 15px #000a}
