@@ -90,14 +90,20 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    labelFrame=0;
    const labels=grid.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview');
    for(const label of labels)label.style.removeProperty('font-size');
-   const compressed=[];
+   const fitted=[];
    for(const label of labels){
-    const needed=label.scrollHeight,available=label.clientHeight;
-    if(!available||needed<=available+1)continue;
-    const size=parseFloat(getComputedStyle(label).fontSize);
-    compressed.push([label,size*Math.max(.65,available/needed)]);
+    const height=label.closest('.calendar-filled').clientHeight-14;
+    if(height<=0)continue;
+    const lineHeight=parseFloat(getComputedStyle(label).lineHeight);
+    const fit=Math.max(1,Math.floor(height/lineHeight));
+    const textHeight=label.scrollHeight;
+    const size=textHeight>fit*lineHeight+1?lineHeight*Math.max(.65,fit*lineHeight/textHeight):lineHeight;
+    fitted.push([label,size<lineHeight?size:0,Math.floor(height/size)]);
    }
-   for(const [label,size] of compressed)label.style.fontSize=size+'px';
+   for(const [label,size,lines] of fitted){
+    if(size)label.style.fontSize=size+'px';
+    label.style.setProperty('--entry-lines',lines);
+   }
   });
  }
  const labelObserver=new ResizeObserver(fitLabels);
@@ -129,11 +135,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   }
   hours.append(tick);
  }
- const gutter=part('calendar-gutter'),weatherButton=button('—°C','calendar-weather'),weatherLink=part('calendar-weather','a');
- weatherButton.setAttribute('aria-label','Show today’s temperature using your approximate location');
- weatherButton.title='Allow location to show today’s median temperature';
+ const gutter=part('calendar-gutter'),weatherButton=button('—°C','calendar-weather'),weatherLink=part('calendar-weather-credit','a');
+ weatherButton.setAttribute('aria-label','Jump to the current time and show today’s temperature');
+ weatherButton.title='Jump to the current time';
  weatherLink.hidden=true;weatherLink.href='https://open-meteo.com/en/license';
  weatherLink.target='_blank';weatherLink.rel='noopener noreferrer';
+ weatherLink.textContent='Open-Meteo';
  weatherLink.title='Open-Meteo forecast · median of today’s hourly temperatures, rounded';
  gutter.append(weatherButton,weatherLink);
  const oneDay=matchMedia('(max-width:700px)');
@@ -153,7 +160,18 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(window.requestIdleCallback)requestIdleCallback(idle,{timeout:1500});
   else setTimeout(idle,300);
  }
- weatherButton.onclick=()=>void loadWeather(true);
+ weatherButton.onclick=()=>{
+  const day=today();
+  initialScroll=false;
+  if(day!==selectedDay)chooseDay(day,false);
+  markCurrentTime();
+  const tick=hours.children[markedSlot];
+  if(tick){
+   const top=tick.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-head.offsetHeight-12;
+   scroller.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+  }
+  if(weatherLink.hidden)void loadWeather(true);
+ };
  let clockTimer,markedDay,markedSlot=-1;
  function markCurrentTime(){
   clearTimeout(clockTimer);
@@ -287,9 +305,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   controls();scrollToTasks();fitLabels();
  }
  function queueUpdate(){if(visible&&!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
- function chooseDay(day){
+ function chooseDay(day,scrollToStart=true){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
-  if(selectedDay!==day)initialScroll=true;
+  if(selectedDay!==day)initialScroll=scrollToStart;
   selectedDay=day;
   const start=weekOf(day);
   if(start!==week){

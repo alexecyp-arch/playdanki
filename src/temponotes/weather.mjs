@@ -5,10 +5,15 @@ const freshness=30*60*1000;
 
 export function attachWeather(button,link,signal){
  let busy=false,lastCheck=-Infinity,shownDay,shownPlace;
+ function clear(){
+  button.textContent='—°C';
+  button.setAttribute('aria-label','Jump to the current time and show today’s temperature');
+  link.hidden=true;
+ }
  function show(value,day,place){
   shownDay=day;shownPlace=place;
-  link.setAttribute('aria-label',value+' degrees Celsius, today’s median forecast by Open-Meteo');
-  link.textContent=value+'°C';link.hidden=false;button.hidden=true;
+  button.setAttribute('aria-label',value+' degrees Celsius, today’s median forecast. Jump to the current time');
+  button.textContent=value+'°C';link.hidden=false;
  }
  return async function refresh(prompt=false){
   if(signal.aborted||busy||!navigator.geolocation||(!prompt&&Date.now()-lastCheck<60_000))return;
@@ -18,7 +23,7 @@ export function attachWeather(button,link,signal){
    if(permission?.state!=='granted'||signal.aborted||busy)return;
   }
   const day=localDay(new Date());
-  if(day!==shownDay){link.hidden=true;button.hidden=false;}
+  if(day!==shownDay)clear();
   busy=true;
   try{
    lastCheck=Date.now();
@@ -28,7 +33,7 @@ export function attachWeather(button,link,signal){
    if(signal.aborted)return;
    const latitude=coords.latitude.toFixed(1),longitude=coords.longitude.toFixed(1);
    const place=latitude+','+longitude;
-   if(place!==shownPlace){link.hidden=true;button.hidden=false;}
+   if(place!==shownPlace)clear();
    let cached;
    try{cached=JSON.parse(localStorage.getItem(cacheKey));}catch{}
    if(cached?.place===place&&cached.day===day&&Date.now()-cached.at<freshness&&Number.isFinite(cached.value)){show(cached.value,day,place);return;}
@@ -45,7 +50,7 @@ export function attachWeather(button,link,signal){
    show(value,day,place);
    try{localStorage.setItem(cacheKey,JSON.stringify({place,day,value,at:Date.now()}));}catch{}
   }catch{
-   if(!signal.aborted&&link.hidden){button.setAttribute('aria-label','Today’s weather unavailable. Try again.');}
+   if(!signal.aborted&&link.hidden){button.setAttribute('aria-label','Jump to the current time. Today’s weather unavailable');}
   }finally{busy=false;}
  };
 }
