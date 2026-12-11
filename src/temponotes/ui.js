@@ -12,6 +12,8 @@ const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',yea
 const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
+const clockLabel=(hour,minute)=>(hour%12||12)+':'+String(minute).padStart(2,'0');
+const tickLabel=slot=>slot===0?'':clockLabel(Math.floor(slot/2),slot%2*30);
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -88,19 +90,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    labelFrame=0;
    const labels=grid.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview');
    for(const label of labels)label.style.removeProperty('font-size');
-   const multiline=[],wrappedSize=12,wrappedHeight=2*wrappedSize;
-   for(const label of labels){
-    const needed=label.scrollHeight;
-    if(!label.clientWidth||!needed)continue;
-    const size=parseFloat(getComputedStyle(label).fontSize);
-    if(needed<=size+1)continue;
-    multiline.push([label,size]);
-   }
-   for(const [label] of multiline)label.style.fontSize=wrappedSize+'px';
    const compressed=[];
-   for(const [label,size] of multiline){
-    const height=label.scrollHeight;
-    if(height>wrappedHeight+1)compressed.push([label,Math.max(size*.65,wrappedSize*wrappedHeight/height)]);
+   for(const label of labels){
+    const needed=label.scrollHeight,available=label.clientHeight;
+    if(!available||needed<=available+1)continue;
+    const size=parseFloat(getComputedStyle(label).fontSize);
+    compressed.push([label,size*Math.max(.65,available/needed)]);
    }
    for(const [label,size] of compressed)label.style.fontSize=size+'px';
   });
@@ -128,26 +123,55 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  hours.setAttribute('aria-hidden','true');
  for(let slot=0;slot<=SLOTS_PER_DAY;slot++){
   const tick=part('calendar-tick');
-  if(slot>0&&slot<SLOTS_PER_DAY){
+  if(slot<SLOTS_PER_DAY){
    const label=document.createElement('span');
-   label.textContent=hourLabel(slot);tick.append(label);
+   label.textContent=tickLabel(slot);tick.append(label);
   }
   hours.append(tick);
  }
- const gutter=part('calendar-gutter');gutter.setAttribute('aria-hidden','true');
+ const gutter=part('calendar-gutter'),weatherButton=button('—°C','calendar-weather'),weatherLink=part('calendar-weather','a');
+ weatherButton.setAttribute('aria-label','Show today’s temperature using your approximate location');
+ weatherButton.title='Allow location to show today’s median temperature';
+ weatherLink.hidden=true;weatherLink.href='https://open-meteo.com/en/license';
+ weatherLink.target='_blank';weatherLink.rel='noopener noreferrer';
+ weatherLink.title='Open-Meteo forecast · median of today’s hourly temperatures, rounded';
+ gutter.append(weatherButton,weatherLink);
+ const oneDay=matchMedia('(max-width:700px)');
+ let weather,weatherIdle=false;
+ async function loadWeather(prompt=false){
+  if(!visible||disposed||document.hidden)return;
+  try{
+   weather??=import('./weather.mjs?v=PRIVATE_RELEASE').then(module=>module.attachWeather(weatherButton,weatherLink,options.signal));
+   const refresh=await weather;
+   if(visible&&!disposed&&!document.hidden)await refresh(prompt);
+  }catch{weather=null;}
+ }
+ function scheduleWeather(){
+  if(weatherIdle||!visible||disposed||document.hidden)return;
+  weatherIdle=true;
+  const idle=()=>{weatherIdle=false;void loadWeather();};
+  if(window.requestIdleCallback)requestIdleCallback(idle,{timeout:1500});
+  else setTimeout(idle,300);
+ }
+ weatherButton.onclick=()=>void loadWeather(true);
  let clockTimer,markedDay,markedSlot=-1;
  function markCurrentTime(){
   clearTimeout(clockTimer);
   if(disposed||!visible||document.hidden)return;
   const now=new Date(),date=localDay(now),slot=now.getHours()*2+Math.floor(now.getMinutes()/30);
   if(markedSlot!==slot){
-   if(markedSlot>=0)hours.children[markedSlot].classList.remove('calendar-current-tick');
+   if(markedSlot>=0){
+    hours.children[markedSlot].classList.remove('calendar-current-tick');
+    hours.children[markedSlot].firstElementChild.textContent=tickLabel(markedSlot);
+   }
    hours.children[slot].classList.add('calendar-current-tick');
    markedSlot=slot;
+   if(document.readyState==='complete')scheduleWeather();
   }
+  hours.children[slot].firstElementChild.textContent=clockLabel(now.getHours(),now.getMinutes());
   if(markedDay!==date){markedDay=date;queueUpdate();}
-  const elapsed=((now.getMinutes()%30)*60+now.getSeconds())*1000+now.getMilliseconds();
-  clockTimer=setTimeout(markCurrentTime,1800000-elapsed+50);
+  const elapsed=now.getSeconds()*1000+now.getMilliseconds();
+  clockTimer=setTimeout(markCurrentTime,60_000-elapsed+50);
  }
  function say(text=''){
   const alert=$('.calendar-editor-error');alert.textContent=editor.open?text:'';alert.hidden=!alert.textContent;
@@ -197,7 +221,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   head.replaceChildren(headers);grid.replaceChildren(body);
  }
  function update(){
-  if(disposed||drag||touch||resize)return;
+  if(disposed||!visible||drag||touch||resize)return;
   const current=today();
   const month=monthOf(selectedDay);
   const cutoff=hidePast&&week===weekOf(current)&&month===monthOf(current)?current:null;
@@ -221,6 +245,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   $('.app').style.setProperty('--calendar-days',visibleDays||7);
   for(const day of dirty){
    const {column,label}=columns.get(day),fragment=document.createDocumentFragment();
+   if(column.hidden||(oneDay.matches&&day!==selectedDay))continue;
    const saved=slots.get(day),entries=saved?daySlots(saved,dueOn(day),day):null;
    if(entries)displayed.set(day,entries);
    for(let slot=0;slot<SLOTS_PER_DAY;){
@@ -257,11 +282,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     fragment.append(cell);slot+=rows;
    }
    column.replaceChildren(fragment);
+   dirty.delete(day);
   }
-  dirty.clear();
   controls();scrollToTasks();fitLabels();
  }
- function queueUpdate(){if(!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
+ function queueUpdate(){if(visible&&!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
  function chooseDay(day){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
   if(selectedDay!==day)initialScroll=true;
@@ -589,8 +614,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   creating=false;
   if(!disposed){if(success){input.value='';editor.close();}controls();}
  };
- window.addEventListener('focus',markCurrentTime,options);
- window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible&&dirty.size)queueUpdate();fitLabels();},options);
+ window.addEventListener('focus',()=>{markCurrentTime();scheduleWeather();},options);
+ window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible){queueUpdate();scheduleWeather();}fitLabels();},options);
+ oneDay.addEventListener('change',queueUpdate,options);
+ if(document.readyState==='complete')scheduleWeather();
+ else window.addEventListener('load',scheduleWeather,{...options,once:true});
  document.addEventListener('visibilitychange',markCurrentTime,options);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlap.open)overlap.close();},options);
  chooseDay(selectedDay);

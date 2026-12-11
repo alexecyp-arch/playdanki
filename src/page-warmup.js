@@ -24,7 +24,7 @@
         return;
       }
       const path = assets[index++];
-      if (path !== location.pathname + location.search) {
+      if (path !== location.pathname) {
         try {
           const response = await fetch(path, {priority: 'low', signal: AbortSignal.timeout(6000)});
           if (response.ok) await response.arrayBuffer();

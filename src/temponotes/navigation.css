@@ -605,15 +605,18 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-dates,.calendar-scroll{background:#080809}
 .calendar-dates{position:sticky;top:0;z-index:2;padding:0}
 .calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:8px 0;container-type:inline-size;font:inherit;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;border:1px solid #362217;border-radius:6px;--calendar-button-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
-.calendar-weekday{text-transform:uppercase;letter-spacing:.04em;color:#ead6bc}
-.calendar-weekday{max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
+.calendar-dates .calendar-day span{text-shadow:0 -1px 1px #0f0503,0 1px #eac4a075}
+.calendar-weekday{text-transform:uppercase;letter-spacing:.04em;color:#ead6bc;max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
 .calendar-date-number{font-size:23px;line-height:1}
 .calendar-dates .calendar-day[aria-current="date"] span{color:#8ce5a4}
 .calendar-dates .calendar-day[aria-current="date"] .calendar-weekday{font-size:clamp(7px,13cqi,13px)}
 .calendar-dates .calendar-day[aria-current="date"] .calendar-date-number{font-size:27px}
 .calendar-dates .calendar-day[aria-pressed="true"]{background-color:#603526}
 .calendar-scroll{flex:1;min-height:70px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
-.calendar-grid{position:relative;--slot:44px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
+.calendar-grid{position:relative;--slot:51px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
+.calendar-gutter{display:grid;place-items:center}
+.calendar-weather{display:grid;place-items:center;width:44px;height:44px;border:1px solid #362217;border-radius:6px;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;text-decoration:none;font:700 13px/1 Arial,sans-serif;box-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
+html body #root .task-calendar button.calendar-weather{--danki-button:#41251b;--danki-button-hover:#543324;--danki-button-grain:var(--danki-wood-grain);--calendar-button-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
 .calendar-hours{position:relative;background:#080809}
 .calendar-dates{column-gap:var(--calendar-day-gap)}
 .calendar-dates::before,.calendar-dates::after{content:"";grid-column:1/-1;height:4px;background:#563825 url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%2020%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22wood%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23704a32%22%2F%3E%3Cstop%20offset%3D%22.42%22%20stop-color%3D%22%23563825%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23382419%22%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.014%20.63%22%20numOctaves%3D%223%22%20seed%3D%2244%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23wood)%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cpath%20filter%3D%22url(%23grain)%22%20opacity%3D%22.29%22%20style%3D%22mix-blend-mode%3Aoverlay%22%20d%3D%22M0%200h500v20H0z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%232b1a11%22%20stroke-opacity%3D%22.72%22%20stroke-width%3D%22.8%22%3E%3Cpath%20d%3D%22M0%204C72%205%20113%200%20160%204S274%208%20336%205%20423%202%20500%204M0%208C81%207%20100%2012%20138%2011S196%204%20242%207%20309%2013%20368%209%20437%206%20500%208M0%2013C60%2011%2097%2020%20151%2014S219%209%20257%2013%20327%2016%20373%2013%20446%2010%20500%2013M0%2016C63%2015%20110%2020%20154%2017S230%2013%20267%2016%20413%2015%20500%2016M137%2012q24-11%2056-3-29%2012-56%203Zm9-1q23-7%2040-3-19%208-40%203Zm9%200q15-5%2023-2-10%205-23%202ZM342%2010q16-6%2039-2-16%207-39%202Zm7%200q12-4%2023-2-11%204-23%202Z%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M0%202h500%22%20stroke%3D%22%23c09469%22%20opacity%3D%22.6%22%2F%3E%3Cpath%20d%3D%22M0%2018h500%22%20stroke%3D%22%2326160f%22%20opacity%3D%22.9%22%2F%3E%3C%2Fsvg%3E") left center / 500px 100% repeat-x;box-shadow:inset 0 1px #ae805b,inset 0 -1px #29190f,0 1px #21140d}
@@ -647,7 +650,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 :is(.calendar-overlap,.calendar-details) h2{padding-right:22px}
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
 .calendar-entry{min-width:0;max-width:100%;margin-inline:auto;font-size:13px}
-.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1}
+.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
 .calendar-stack .calendar-entry{display:flex;width:100%;justify-content:center;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
 .calendar-entry-plus{flex:none;font-size:18px;font-weight:800!important;line-height:1}
@@ -687,8 +690,8 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 @media(max-width:700px){
  .task-calendar .app{padding-inline:6px}
  .calendar-dates .calendar-day{padding-block:6.5px}
- .calendar-dates{grid-template-columns:repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:6px}
- .calendar-gutter{display:none}
+ .calendar-dates{grid-template-columns:38px repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:6px}
+ .calendar-weather{width:36px;height:36px;font-size:11px}
  .calendar-grid{grid-template-columns:var(--calendar-time-width) minmax(0,1fr)}
  .calendar-column:not(.calendar-active-day){display:none}
  .calendar-entry{font-size:14px}
