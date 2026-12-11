@@ -30,6 +30,14 @@
         <datalist id="book-suggestions"></datalist>
         <button id="add-book" type="submit" disabled>Add</button>
       </form>
+      <details class="book-import">
+        <summary>Import past books</summary>
+        <form id="book-import-form">
+          <label for="book-import-text">One title per line. Existing numbers are ignored.</label>
+          <textarea id="book-import-text" rows="6" required></textarea>
+          <button id="import-books" type="submit" disabled>Import</button>
+        </form>
+      </details>
       <ol id="books"></ol>
     </section>
     <button id="sign-in" type="button" hidden>Sign in with Google</button>

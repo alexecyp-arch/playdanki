@@ -23,6 +23,12 @@ button:disabled{opacity:.55;cursor:default}
 #past-reads{display:block;margin:0 auto 12px}
 #book-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 #book-title{min-width:0;padding:9px 12px;border:1px solid #675343;border-radius:5px;background:#141211f5;color:#fff4df;font:inherit;box-shadow:inset 0 2px 4px #0008}
+.book-import{margin-top:12px}
+.book-import summary{width:max-content;cursor:pointer;padding:5px 9px;border-radius:4px;font-size:12px}
+#book-import-form{display:grid;gap:8px;margin-top:8px;padding:12px;border:1px solid #675343;border-radius:5px;background:#171410}
+#book-import-form label{font-size:13px}
+#book-import-text{width:100%;padding:8px;border:1px solid #675343;border-radius:4px;background:#100e0d;color:#fff4df;font:inherit;resize:vertical}
+#import-books{justify-self:end}
 #books{padding:7px 13px 7px 38px;margin:16px 0 0;border:1px solid #675343;border-radius:6px;background:#171410;box-shadow:0 4px 10px #000a;font-size:clamp(18px,4vw,21px);font-weight:700}
 #books:empty{display:none}
 #books li{padding:8px 2px;overflow-wrap:anywhere}

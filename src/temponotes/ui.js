@@ -436,10 +436,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let dragPoint=null,scrollFrame=0,lastScrollFrame=0;
  function scrollDrag(now){
   scrollFrame=0;
-  const item=drag||touch?.item;
+  const item=drag||touch?.item||resize?.item;
   if(!dragPoint||!item||!visible||document.hidden){lastScrollFrame=0;return;}
   const {x,y}=dragPoint,bounds=scroller.getBoundingClientRect(),top=head.getBoundingClientRect().bottom;
-  const overTrash=trash.contains(document.elementFromPoint(x,y));
+  const overTrash=!resize&&trash.contains(document.elementFromPoint(x,y));
   trash.classList.toggle('calendar-trash-active',overTrash);
   const band=Math.min(edge,Math.max(0,(bounds.bottom-top)/3));
   if(!overTrash&&band&&x>=bounds.left-edge&&x<=bounds.right+edge){
@@ -448,7 +448,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    if(distance)scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*14*frames);
   }
   lastScrollFrame=now;
-  highlight(overTrash?null:cellAt(x,y),item,y);
+  if(resize)updateResize(y);
+  else highlight(overTrash?null:cellAt(x,y),item,y);
   scrollFrame=requestAnimationFrame(scrollDrag);
  }
  function trackDrag(x,y){
@@ -484,7 +485,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    event.preventDefault();
    const cell=handle.closest('.calendar-slot'),item=entryFor(cell);if(!item)return;
    handle.setPointerCapture(event.pointerId);
-   resize={id:event.pointerId,edge:handle.dataset.edge,cell,item};
+   const edge=handle.dataset.edge,rect=cell.parentElement.getBoundingClientRect();
+   const start=Math.max(...item.members.map(m=>m.start)),end=Math.min(...item.members.map(m=>m.start+(m.entry.length||1)));
+   const boundary=edge==='top'?start:end,offset=event.clientY-rect.top-boundary*(rect.height/SLOTS_PER_DAY);
+   resize={id:event.pointerId,edge,cell,item,start,end,offset,boundary};
    return;
   }
   const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');
@@ -492,12 +496,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const item=overlapEntries.get(chip)||entryFor(chip);if(!item)return;
   chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY};
  },options);
- document.addEventListener('pointermove',event=>{
-  if(resize?.id===event.pointerId){
-   const {cell,item,edge}=resize,rect=cell.parentElement.getBoundingClientRect();
+ function updateResize(y){
+   const {cell,item,edge,start,end,offset}=resize,rect=cell.parentElement.getBoundingClientRect();
    const row=rect.height/SLOTS_PER_DAY;
-   const start=Math.max(...item.members.map(m=>m.start)),end=Math.min(...item.members.map(m=>m.start+(m.entry.length||1)));
-   const boundary=Math.max(0,Math.min(SLOTS_PER_DAY,Math.round((event.clientY-rect.top)/row)));
+   const boundary=Math.max(0,Math.min(SLOTS_PER_DAY,Math.round((y-rect.top-offset)/row)));
+   if(boundary===resize.boundary)return;
+   resize.boundary=boundary;
    const first=edge==='top'?Math.min(boundary,end-1):start;
    const last=edge==='bottom'?Math.max(boundary,start+1):end;
    const next={day:item.from.day,slot:first},length=last-first;
@@ -512,7 +516,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
      return [{entry:{...entry,length:newEnd-newStart},from:{day:next.day,slot:oldStart},to:{day:next.day,slot:newStart}}];
     });
    }
-   return;
+ }
+ document.addEventListener('pointermove',event=>{
+  if(resize?.id===event.pointerId){
+   trackDrag(event.clientX,event.clientY);updateResize(event.clientY);return;
   }
   if(touch?.id!==event.pointerId)return;
   if(!touch.ghost&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<7)return;
@@ -522,7 +529,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  },options);
  function endTouch(event){
   if(resize?.id===event.pointerId){
-   const change=resize;resize=null;change.preview?.remove();ignoreTouchClick=performance.now()+350;
+   const change=resize;resize=null;stopDragScroll();change.preview?.remove();ignoreTouchClick=performance.now()+350;
    if(event.type==='pointerup'&&change.changes?.length)void save({changes:change.changes});
    queueUpdate();return;
   }

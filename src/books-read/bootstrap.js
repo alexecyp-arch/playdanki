@@ -8,6 +8,7 @@ import {bookTitles} from './catalog.mjs';
 const $=id=>document.getElementById(id);
 const app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=getAuth(app),db=getFirestore(app);
 const panel=$('book-log'),form=$('book-form'),title=$('book-title'),add=$('add-book'),past=$('past-reads'),list=$('books'),status=$('books-status'),signIn=$('sign-in');
+const importForm=$('book-import-form'),importText=$('book-import-text'),importButton=$('import-books');
 let session=null,midnightTimer;
 for(const name of bookTitles){
  const option=document.createElement('option');option.value=name;$('book-suggestions').append(option);
@@ -56,13 +57,13 @@ function paint(account,rows,revision,ready){
 }
 function controls(account){
  const disabled=!account.ready||account.saving;
- add.disabled=disabled;
+ add.disabled=importButton.disabled=disabled;
  for(const button of list.querySelectorAll('button'))button.disabled=disabled;
 }
 function clear(){
  window.dispatchEvent(new Event('danki-private-auth-clearing'));
  session?.cancel.abort();session?.stop?.();session=null;clearTimeout(midnightTimer);
- panel.hidden=true;list.replaceChildren();title.value='';add.disabled=true;
+ panel.hidden=true;list.replaceChildren();title.value=importText.value='';add.disabled=importButton.disabled=true;
 }
 beforeAuthStateChanged(auth,clear);
 window.addEventListener('pagehide',clear);
@@ -124,6 +125,20 @@ form.onsubmit=async event=>{
  if(await updateBooks(account,rows=>[...rows,book],'Could not add that book. Try again.')){
   if(title.value.trim()===name)title.value='';
   title.focus();
+ }
+};
+importForm.onsubmit=async event=>{
+ event.preventDefault();
+ const account=session,input=importText.value;
+ if(!account)return;
+ const titles=input.split(/\r?\n/).map(line=>line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);
+ if(!titles.length||titles.some(name=>name.length>240)){
+  status.textContent='Enter one book title per line, up to 240 characters each.';return;
+ }
+ const imported=titles.map(title=>({title,readOn:null}));
+ if(await updateBooks(account,rows=>[...rows,...imported],'Could not import the books. Try again.')){
+  if(importText.value===input){importText.value='';importForm.closest('details').open=false;}
+  status.textContent='Imported '+imported.length+' past '+(imported.length===1?'book.':'books.');
  }
 };
 list.onclick=async event=>{
