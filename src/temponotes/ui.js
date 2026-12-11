@@ -12,7 +12,7 @@ const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',yea
 const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
-const clockLabel=(hour,minute)=>(hour%12||12)+':'+String(minute).padStart(2,'0');
+const clockLabel=(hour,minute)=>(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
 const tickLabel=slot=>slot===0?'':clockLabel(Math.floor(slot/2),slot%2*30);
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
@@ -135,12 +135,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   }
   hours.append(tick);
  }
- const gutter=part('calendar-gutter'),weatherButton=button('—°C','calendar-weather'),weatherLink=part('calendar-weather-credit','a');
+ const gutter=part('calendar-gutter'),weatherButton=button('—°C','calendar-weather'),weatherLink=part('sr-only calendar-weather-credit','a');
  weatherButton.setAttribute('aria-label','Jump to the current time and show today’s temperature');
  weatherButton.title='Jump to the current time';
  weatherLink.hidden=true;weatherLink.href='https://open-meteo.com/en/license';
  weatherLink.target='_blank';weatherLink.rel='noopener noreferrer';
- weatherLink.textContent='Open-Meteo';
+ weatherLink.textContent='Forecast by Open-Meteo';
  weatherLink.title='Open-Meteo forecast · median of today’s hourly temperatures, rounded';
  gutter.append(weatherButton,weatherLink);
  const oneDay=matchMedia('(max-width:700px)');

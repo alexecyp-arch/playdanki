@@ -7,11 +7,13 @@ export function attachWeather(button,link,signal){
  let busy=false,lastCheck=-Infinity,shownDay,shownPlace;
  function clear(){
   button.textContent='—°C';
+  button.title='Jump to the current time';
   button.setAttribute('aria-label','Jump to the current time and show today’s temperature');
   link.hidden=true;
  }
  function show(value,day,place){
   shownDay=day;shownPlace=place;
+  button.title='Jump to the current time · Open-Meteo forecast, rounded daily median';
   button.setAttribute('aria-label',value+' degrees Celsius, today’s median forecast. Jump to the current time');
   button.textContent=value+'°C';link.hidden=false;
  }

@@ -614,8 +614,8 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-dates .calendar-day[aria-pressed="true"]{background-color:#603526}
 .calendar-scroll{flex:1;min-height:70px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
 .calendar-grid{position:relative;--slot:51px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
-.calendar-gutter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-.calendar-weather-credit{color:#c3b4a6;font-size:8px;line-height:1;text-align:center;white-space:nowrap}
+.calendar-gutter{position:relative;display:grid;place-items:center}
+.calendar-weather-credit:focus-visible{left:100%;z-index:1;clip:auto;width:max-content;height:auto;padding:4px 6px;background:#1b1c20;color:#fff4df;font-size:11px}
 .calendar-weather{display:grid;place-items:center;width:44px;height:44px;border:1px solid #362217;border-radius:6px;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;text-decoration:none;font:700 13px/1 Arial,sans-serif;box-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
 html body #root .task-calendar button.calendar-weather{--danki-button:#41251b;--danki-button-hover:#543324;--danki-button-grain:var(--danki-wood-grain);--calendar-button-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
 .calendar-hours{position:relative;background:#080809}
