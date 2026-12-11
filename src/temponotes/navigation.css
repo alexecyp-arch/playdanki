@@ -604,7 +604,7 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-day[hidden],.calendar-column[hidden]{display:none!important}
 .calendar-dates,.calendar-scroll{background:#080809}
 .calendar-dates{position:sticky;top:0;z-index:2;padding:0}
-.calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:9px 0;container-type:inline-size;font:inherit;background:linear-gradient(#292a30,#121316);color:#eee;border:0;border-radius:4px;--calendar-button-shadow:inset 0 1px #ffffff38,inset 0 -2px #050506,0 2px #060607,0 3px 4px #0009}
+.calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:8px 0;container-type:inline-size;font:inherit;background:linear-gradient(#292a30,#121316);color:#eee;border:1px solid #161619;border-radius:6px;--calendar-button-shadow:inset 0 1px #ffffff75,inset 0 -2px #09090a,0 3px #0a0a0c,0 5px 8px #0008}
 .calendar-weekday{text-transform:uppercase;letter-spacing:.04em;color:#a6a9b0}
 .calendar-weekday{max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
 .calendar-date-number{font-size:23px;line-height:1}
@@ -686,7 +686,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 .calendar-edit-error{color:#ffb5ad}
 @media(max-width:700px){
  .task-calendar .app{padding-inline:6px}
- .calendar-dates .calendar-day{padding-block:7.5px}
+ .calendar-dates .calendar-day{padding-block:6.5px}
  .calendar-dates{grid-template-columns:repeat(var(--calendar-days,7),minmax(0,1fr));column-gap:6px}
  .calendar-gutter{display:none}
  .calendar-grid{grid-template-columns:var(--calendar-time-width) minmax(0,1fr)}
