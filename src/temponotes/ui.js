@@ -1,7 +1,7 @@
 import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
 import {mountLocked} from './locked-ui.js';
-import {daySlots,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
+import {daySlots,permanentAverages,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
 import {confirmDelete} from './confirm-delete.js';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
@@ -34,6 +34,13 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
   <h1 class="sr-only">IMEROLOGIO</h1>
   <div class="note-tools"></div>
+  <dialog class="task-stats" aria-labelledby="task-stats-title">
+   <header><h2 id="task-stats-title">Time statistics</h2>
+    <button type="button" aria-label="Close time statistics">${closeIcon}</button></header>
+   <p>Daily averages for permanent tasks, including today so far.</p>
+   <p class="stats-status" role="status"></p>
+   <table hidden><thead><tr><th scope="col">Task</th><th scope="col">3 days</th><th scope="col">7 days</th><th scope="col">30 days</th></tr></thead><tbody></tbody></table>
+  </dialog>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week"></button>
    <button id="calendar-date" type="button" aria-haspopup="dialog" aria-controls="calendar-picker"></button>
@@ -90,6 +97,43 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
+ const stats=$('.task-stats'),statsButton=button('','task-stats-toggle');
+ statsButton.title='Time statistics';
+ statsButton.setAttribute('aria-label','Time statistics');
+ statsButton.setAttribute('aria-haspopup','dialog');
+ statsButton.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="17" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></svg>';
+ document.querySelector('#notes-navigation .plan-link')?.before(statsButton);
+ controller.signal.addEventListener('abort',()=>statsButton.remove(),{once:true});
+ stats.querySelector('button').onclick=()=>stats.close();
+ statsButton.onclick=()=>{stats.showModal();renderStats();};
+ let statsRequest=0;
+ function averageLabel(minutes){
+  const h=Math.floor(minutes/60),m=minutes%60;
+  return h?(h+'h'+(m?' '+m+'m':'')):m+'m';
+ }
+ async function renderStats(){
+  const id=++statsRequest,status=stats.querySelector('.stats-status'),table=stats.querySelector('table');
+  table.hidden=true;status.hidden=false;status.textContent='Loading…';
+  if(!loadedSchedules)return;
+  if(!schedules.length){status.textContent='No permanent tasks yet.';return;}
+  const now=new Date(),date=localDay(now),dates=Array.from({length:30},(_,i)=>shift(date,-i));
+  try{
+   const history=await calendar.recentDays(dates);
+   if(disposed||!stats.open||id!==statsRequest)return;
+   const rows=permanentAverages(schedules,dates,history,recurring,now.getHours()*60+now.getMinutes());
+   const fragment=document.createDocumentFragment();
+   for(const {body,averages} of rows){
+    const row=document.createElement('tr'),name=document.createElement('th');
+    name.scope='row';name.textContent=body;row.append(name);
+    for(const minutes of averages)row.insertCell().textContent=averageLabel(minutes);
+    fragment.append(row);
+   }
+   table.tBodies[0].replaceChildren(fragment);
+   status.hidden=true;table.hidden=false;
+  }catch{
+   if(!disposed&&id===statsRequest)status.textContent='Could not load time statistics. Reopen to try again.';
+  }
+ }
  const pendingLabels=new Set();
  function fitLabels(){
   if(!pendingLabels.size||labelFrame||!visible||disposed)return;
@@ -104,9 +148,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    for(const label of labels)label.style.removeProperty('font-size');
    const fitted=[];
    for(const label of labels){
-    const height=label.closest('.calendar-filled').clientHeight-18;
+    const style=getComputedStyle(label);
+    const height=parseFloat(style.maxHeight);
     if(height<=0)continue;
-    const lineHeight=parseFloat(getComputedStyle(label).lineHeight);
+    const lineHeight=parseFloat(style.lineHeight);
     const fit=Math.max(1,Math.floor(height/lineHeight));
     const textHeight=label.scrollHeight;
     const size=textHeight>fit*lineHeight+1?lineHeight*Math.max(.65,fit*lineHeight/textHeight):lineHeight;
@@ -332,6 +377,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
      cell.dataset.range=stack?[...new Set(records.map(taskRange))].join(' · '):taskRange(records[0]);
      cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);
      cell.style.setProperty('--task-length',rows);
+     if(rows===1)cell.classList.add('calendar-half-hour');
      const ends={top:slot===records[0].start,bottom:slot+rows===records[0].start+(entry.length||1)};
      for(const edge of ['top','bottom'].filter(edge=>stack||ends[edge])){
       const handle=part('calendar-resize','span');handle.dataset.edge=edge;handle.setAttribute('aria-hidden','true');cell.append(handle);
@@ -391,6 +437,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function setSchedules(next){
   if(disposed||(loadedSchedules&&JSON.stringify(schedules)===JSON.stringify(next)))return;
   loadedSchedules=true;schedules=next;dueByDay.clear();days.forEach(day=>dirty.add(day));eternal.render();queueUpdate();
+  if(stats.open)void renderStats();
  }
  async function refresh(){
   if(syncing||disposed)return;syncing=true;

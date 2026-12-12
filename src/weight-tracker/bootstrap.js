@@ -2,8 +2,9 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import {createWeightStore} from './store.mjs';
-import {clearChart,drawWeight,drawBmi} from './chart.mjs';
-import {chartData,bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
+import {clearChart,drawCalories,drawBmi} from './chart.mjs';
+import {calorieDay,calorieChartData,createCalorieStore} from './calories.mjs';
+import {bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
 const $=id=>document.getElementById(id),app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=getAuth(app),db=sdk.getFirestore(app);
 let pendingChart=0,chartSize='',chartDay='';
 const currentChartSize=()=>`${$('chart').parentElement.clientWidth}:${window.innerHeight}`;
@@ -15,7 +16,39 @@ function refreshChartSize(){
  if(chartSize!==currentChartSize()||chartDay!==new Date().toDateString())scheduleChart();
 }
 let store=null,entries=[],unit='KG',ready=false,saving=false,generation=0,selectedId=null,targetKg=null,heightM=null,bodyFatAge=null,targetReady=false;
-function controls(){const disabled=!ready||saving||!navigator.onLine;$('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;$('set-target').disabled=$('set-height').disabled=$('set-age').disabled=!targetReady||saving||!navigator.onLine;}
+let calorieStore=null,days={},calorieReady=false,adjusting=false,lastToday='',historyEntries,historyUnit;
+const dateField=$('calorie-date'),historyField=$('weight-history');
+function controls(){
+ const disabled=!ready||saving||!navigator.onLine;
+ $('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;
+ historyField.disabled=saving;
+ $('set-target').disabled=$('set-height').disabled=$('set-age').disabled=!targetReady||saving||!navigator.onLine;
+ for(const button of $('calorie-form').querySelectorAll('button'))button.disabled=!calorieReady||adjusting||!navigator.onLine;
+}
+function showCalories(){
+ const day=dateField.value;
+ $('calorie-total').textContent=day&&calorieStore?(day===lastToday?'Today':day)+' = '+(days[day]??0).toLocaleString('en-GB')+' kcal':'';
+}
+function selectDay(day){
+ if(adjusting)return false;
+ dateField.value=day;$('calorie-status').textContent='';showCalories();
+}
+dateField.onchange=()=>{selectDay(dateField.value);scheduleChart();};
+$('calorie-form').onsubmit=async event=>{
+ event.preventDefault();
+ if(!calorieStore||!calorieReady||adjusting)return;
+ const current=generation,amount=Number($('calories').value)*Number(event.submitter?.value??1);
+ adjusting=true;dateField.disabled=true;controls();$('calorie-status').textContent='Saving';
+ try{
+  await calorieStore.adjust(amount,dateField.value);
+  if(current!==generation)return;
+  $('calories').value='';$('calorie-status').textContent='';
+ }catch(error){
+  if(current===generation)$('calorie-status').textContent=error.message==='CALORIES'?'Daily maximum is 10,000 kcal.':'Could not save calories. Try again.';
+ }finally{
+  if(current===generation){adjusting=false;dateField.disabled=false;controls();}
+ }
+};
 function renderWeightSummary(){
  const latestKg=entries.at(-1)?.kg;
  const bmi=bodyMassIndex(latestKg,heightM);
@@ -33,15 +66,22 @@ function renderWeightSummary(){
   : ['BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
 }
 function renderSelection(){
+ if(historyEntries!==entries||historyUnit!==unit){
+  historyEntries=entries;historyUnit=unit;
+  const options=document.createDocumentFragment();
+  options.append(new Option('Weight history',''));
+  for(let i=entries.length-1;i>=0;i--){
+   const point=entries[i];
+   options.append(new Option(Number(weight(point.kg,unit).toFixed(2))+' '+unit+' · '+new Date(point.time).toLocaleString('en-GB'),point.id));
+  }
+  historyField.replaceChildren(options);historyField.hidden=!entries.length;
+ }
  const selected=entries.find(p=>p.id===selectedId);
  if(!selected)selectedId=null;
+ historyField.value=selectedId||'';
  $('selected-entry').hidden=!selected;
- $('selected-value').textContent=selected?Number(weight(selected.kg,unit).toFixed(2)).toLocaleString()+' '+unit+' · '+new Date(selected.time).toLocaleString('en-GB'):'';
 }
-function selectWeight(id){
- if(saving)return false;
- selectedId=id;renderSelection();controls();
-}
+historyField.onchange=()=>{selectedId=historyField.value||null;renderSelection();controls();};
 function render(){
  renderSelection();
  const targetTime=forecastTargetTime(entries,targetKg);
@@ -49,15 +89,29 @@ function render(){
  renderWeightSummary();
  $('change-rate').textContent='ESTIMATED DATE YOU WILL HIT YOUR TARGET = '+formatForecastDate(targetTime);
  chartSize=currentChartSize();chartDay=new Date().toDateString();
- const data=chartData(entries,unit,targetKg);
- drawWeight($('chart'),data,unit,{selectedId,onSelect:selectWeight});
- if(!$('bmi-panel').hidden)drawBmi($('bmi-chart'),data.points,heightM);
+ const today=calorieDay();
+ if(!dateField.value||dateField.value===lastToday)dateField.value=today;
+ lastToday=dateField.max=today;
+ showCalories();
+ drawCalories($('chart'),calorieChartData(days),{selectedId:dateField.value,onSelect:selectDay});
+ if(!$('bmi-panel').hidden)drawBmi($('bmi-chart'),entries,heightM);
  controls();
 }
 function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=null;targetKg=null;heightM=null;bodyFatAge=null;targetReady=false;ready=false;saving=false;for(const id of ['weight','target-weight','target-height','target-age'])$(id).value='';$('calories-to-lose').hidden=$('change-rate').hidden=true;$('calories-to-lose').textContent='';$('weight-form').hidden=$('target-controls').hidden=true;$('target-controls').open=false;$('auth-gate').hidden=false;$('status').textContent='';$('bmi-panel').hidden=true;$('bmi-summary').textContent='';clearChart($('bmi-chart'));clearChart($('chart'));scheduleChart();}
-const clearAll=()=>{window.dispatchEvent(new Event('danki-private-auth-clearing'));clear();};
+const clearAll=()=>{
+ window.dispatchEvent(new Event('danki-private-auth-clearing'));
+ calorieStore?.dispose();calorieStore=null;days={};calorieReady=adjusting=false;
+ dateField.disabled=false;dateField.value=lastToday='';$('calories').value='';$('calorie-form').hidden=true;
+ $('calorie-total').textContent=$('calorie-status').textContent=$('change-rate').textContent='';
+ clear();renderSelection();
+};
 beforeAuthStateChanged(auth,clearAll);window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user)return;$('bmi-panel').hidden=false;const current=generation;$('auth-gate').hidden=true;$('weight-form').hidden=$('target-controls').hidden=false;
+ $('calorie-form').hidden=false;
+ calorieStore=createCalorieStore({auth,db,sdk,uid:user.uid,onChange:(data,online)=>{
+   if(current!==generation)return;
+   calorieReady=online;days=data.days;controls();scheduleChart();
+ }});
  store=createWeightStore({auth,db,sdk,uid:user.uid,onTarget:(kg,online,savedHeight,savedAge=null)=>{
    if(current!==generation)return;
    const targetChanged=targetKg!==kg;

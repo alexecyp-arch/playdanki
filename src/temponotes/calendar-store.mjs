@@ -35,6 +35,31 @@ export function daySlots(stored,due,day){
  }
  return slots;
 }
+
+// The dates are newest first. Count only elapsed calendar minutes, once per
+// permanent task per slot, even when two occurrences of that task overlap.
+export function permanentAverages(schedules,dates,history,recurring,minutesToday){
+ const totals=new Map(schedules.map(task=>[task.id,{body:task.body,minutes:0,averages:[]}]));
+ for(const [index,day] of dates.entries()){
+  const slots=daySlots(history.get(day),recurring(day),day);
+  for(const [slot,records] of Object.entries(slots)){
+   const minutes=index===0?Math.min(30,minutesToday-Number(slot)*30):30;
+   if(minutes<=0)continue;
+   const counted=new Set();
+   for(const {entry} of records){
+    if(!entry.eternal||counted.has(entry.id)||!totals.has(entry.id))continue;
+    counted.add(entry.id);
+    totals.get(entry.id).minutes+=minutes;
+   }
+  }
+  const days=index+1;
+  if(days===3||days===7||days===30){
+   for(const row of totals.values())row.averages.push(Math.round(row.minutes/days));
+  }
+ }
+ return [...totals.values()];
+}
+
 function setEntries(slots,slot,entries){
  if(entries.length)slots[slot]=entries.length===1?entries[0]:entries;
  else delete slots[slot];
@@ -62,6 +87,7 @@ export function createCalendarStore({auth,db,sdk,uid}){
  const ref=day=>sdk.doc(db,'users',uid,'progress','task-calendar-'+day);
  const read=snap=>snap.exists()?{slots:JSON.parse(snap.data().value),revision:snap.data().revision}:{slots:{},revision:0};
  const confirmed=new Map(),buffered=new Map(),display=new Map(),listeners=new Map(),queue=[];
+ const history=new Map();
  let active=true,saving=false;
  function check(){if(!active||auth.currentUser?.uid!==uid)throw Error('Please sign in again.');}
  const validDay=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day);
@@ -72,6 +98,7 @@ export function createCalendarStore({auth,db,sdk,uid}){
  }
  function changed(records){
   for(const [day,slots] of records){
+   history.delete(day);
    const value=JSON.stringify(slots);
    if(value===display.get(day)?.value)continue;
    display.set(day,{value,slots});listeners.get(day)?.(slots);
@@ -127,6 +154,22 @@ export function createCalendarStore({auth,db,sdk,uid}){
   void push();
  }
  return {
+  async recentDays(dates){
+   check();
+   const live=day=>listeners.has(day)||queue.some(op=>op.days.includes(day));
+   const now=Date.now();
+   for(const [day,row] of history)if(row.expires<=now)history.delete(day);
+   const missing=dates.filter(day=>!(live(day)&&display.has(day))&&!history.has(day));
+   if(missing.length){
+    // One bounded request on opening the popup, no additional live listeners.
+    const records=await sdk.getDocsFromServer(sdk.query(sdk.collection(db,'users',uid,'progress'),
+     sdk.where(sdk.documentId(),'in',missing.map(day=>'task-calendar-'+day))));
+    check();
+    const rows=new Map(records.docs.map(doc=>[doc.id,read(doc).slots]));
+    for(const day of missing)history.set(day,{slots:rows.get('task-calendar-'+day)||{},expires:Date.now()+60000});
+   }
+   return new Map(dates.map(day=>[day,(live(day)&&display.has(day))?display.get(day).slots:history.get(day)?.slots??display.get(day)?.slots??{}]));
+  },
   watch(day,render,fail){
    check();listeners.set(day,render);
    if(display.has(day))render(display.get(day).slots);
@@ -158,7 +201,7 @@ export function createCalendarStore({auth,db,sdk,uid}){
    });
   },
   dispose(){
-   active=false;listeners.clear();confirmed.clear();buffered.clear();display.clear();
+   active=false;listeners.clear();confirmed.clear();buffered.clear();display.clear();history.clear();
    for(const operation of queue.splice(0))operation.reject(Error('Account changed.'));
   }
  };

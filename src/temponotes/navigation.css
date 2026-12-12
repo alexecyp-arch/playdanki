@@ -567,7 +567,25 @@ html body .day-timer-add{display:block;width:32px;height:26px;margin-left:calc(v
 html.task-calendar-page{--danki-bg:#080809}
 html.task-calendar-page:root body{background-color:#080809!important;background-image:none!important}
 .task-calendar-page #day-animal-track{display:none}
-.task-calendar-page #notes-navigation{--utility-menu-inset:8px;grid-template-columns:repeat(2,var(--utility-button-width)) var(--utility-icon-size) max-content;width:auto}
+.task-calendar-page #notes-navigation{--utility-menu-inset:8px;--plan-link-size:var(--utility-button-height);grid-template-columns:repeat(2,var(--utility-button-width)) var(--utility-button-height) max-content;width:auto}
+.task-calendar-page #notes-navigation:has(.task-stats-toggle){grid-template-columns:repeat(2,var(--utility-button-width)) repeat(2,var(--utility-button-height)) max-content}
+.task-calendar-page .task-stats-toggle{display:grid;place-items:center;width:var(--utility-button-height);height:var(--utility-button-height);padding:0;border:2px solid #362217;cursor:pointer;box-shadow:inset 0 1px #f5cb9766,inset 0 -2px #1c0907,0 3px #2a100d,0 5px 5px #0008}
+.task-stats-toggle svg{width:var(--utility-symbol-size);height:var(--utility-symbol-size);color:#f3d09b}
+.task-stats{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0 max(12px,calc((100vw - 850px)/2)) 24px;border:0;background:#080809;color:#eee;font:14px/1.45 Arial,sans-serif;overflow:auto;overscroll-behavior:contain}
+.task-stats header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:18px 0 5px;background:#080809}
+.task-stats h2{margin:0;font-size:21px}
+.task-stats header button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #414348;border-radius:4px;padding:0;cursor:pointer}
+.task-stats header svg{width:18px;height:18px}
+.task-stats p{margin:0 0 20px;color:#b9bbc2}
+.task-stats table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.task-stats :is(th,td){padding:12px 0;border-bottom:1px solid #33353b;text-align:right}
+.task-stats thead{color:#edce9f}
+.task-stats th:first-child{width:40%;text-align:left;overflow-wrap:anywhere;padding-right:6px}
+.task-stats td{white-space:nowrap}
+@media(max-width:480px){
+ .task-stats{font-size:clamp(11px,3.3vw,14px)}
+ .task-stats th:first-child{width:34%}
+}
 .task-calendar-page #notes-navigation .plan-link{grid-area:auto}
 .task-calendar-page #notes-navigation:has(#locked-panel:not([hidden])){z-index:100}
 .task-calendar-page #notes-navigation #locked-toggle{height:var(--utility-button-height);font:700 var(--utility-menu-font)/1.2 Arial,sans-serif;letter-spacing:0;text-align:center;white-space:nowrap}
@@ -613,7 +631,7 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-dates .calendar-day[aria-current="date"] .calendar-date-number{font-size:27px}
 .calendar-dates .calendar-day[aria-pressed="true"]{background-color:#603526}
 .calendar-scroll{flex:1;min-height:70px;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-gutter:stable}
-.calendar-grid{position:relative;--slot:51px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
+.calendar-grid{position:relative;--slot:31px;column-gap:var(--calendar-day-gap);padding-bottom:10px;background:#080809}
 .calendar-gutter{position:relative;display:grid;place-items:center}
 .calendar-weather-credit:focus-visible{left:100%;z-index:1;clip:auto;width:max-content;height:auto;padding:4px 6px;background:#1b1c20;color:#fff4df;font-size:11px}
 .calendar-weather{display:grid;place-items:center;width:44px;height:44px;border:1px solid #362217;border-radius:6px;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;text-decoration:none;font:700 13px/1 Arial,sans-serif;box-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
@@ -640,6 +658,8 @@ html body #root .task-calendar :is(button.calendar-weather,.calendar-controls bu
 .calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#6da7ff 2px,var(--calendar-block-fill,var(--task-fill)) 2px);box-shadow:inset 0 1px #fff2,inset 0 -1px #0005,0 1px #0004;pointer-events:none}
 .calendar-slot.calendar-filled::after{content:attr(data-range);position:absolute;bottom:1px;inset-inline:5px;text-align:center;font:400 8px/8px Arial,sans-serif;color:#ffffff50;color:color-mix(in srgb,var(--calendar-block-fill,var(--task-fill)) 69%,white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .calendar-slot.calendar-filled .calendar-entry{position:relative;top:1px;pointer-events:none}
+.calendar-slot.calendar-half-hour .calendar-entry{top:-4px}
+.calendar-half-hour :is(.calendar-entry,.calendar-entry-preview){max-height:calc(var(--slot) - 12px)}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{--calendar-block-fill:#60438a;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
@@ -696,7 +716,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
  .calendar-column:not(.calendar-active-day){display:none}
  .calendar-entry{font-size:14px}
 }
-@media(max-width:1100px){
+@media(max-width:1180px){
  .task-calendar-page #notes-navigation{--utility-button-width:64px;--utility-button-height:25px;--utility-icon-size:20px;--utility-menu-gap:4px;--utility-menu-font:9px}
 }
 @media(max-width:950px){
@@ -717,6 +737,9 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
  .calendar-resize{height:9px}
  .calendar-resize[data-edge="bottom"]{bottom:-3px}
  .calendar-resize::before,.calendar-resize::after{content:"";position:absolute;right:0;width:48px;height:24px}
+ .calendar-half-hour .calendar-resize::after{height:15px}
+ .calendar-half-hour .calendar-resize{height:6px}
+ .calendar-half-hour .calendar-entry{max-width:calc(100% - 60px)}
  .calendar-resize::before{right:10px;width:23px;height:3px;background:#ffffff75;border-radius:4px}
  .calendar-resize[data-edge="top"]::before{top:5px}
  .calendar-resize[data-edge="top"]::after{top:0}
