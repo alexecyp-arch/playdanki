@@ -128,7 +128,35 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const pastToggle=button('HIDE PAST','calendar-past-toggle');
  pastToggle.setAttribute('aria-pressed',String(hidePast));
  pastToggle.title='Hide earlier days in the current week';
- $('.note-tools').append(pastToggle);
+ const dayToggle=button('DAY','calendar-day-toggle');
+ const dayKey='danki:calendar-day-view',dayDuration=60*60*1000;
+ let dayView=null,dayTimer;
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(dayKey));
+  if(saved&&/^\d{4}-\d{2}-\d{2}$/.test(saved.previous)&&Number.isFinite(saved.until))dayView=saved;
+ }catch{}
+ function setDayView(view){
+  clearTimeout(dayTimer);
+  dayView=view;
+  dayToggle.setAttribute('aria-pressed',String(!!view));
+  try{
+   if(view)sessionStorage.setItem(dayKey,JSON.stringify(view));
+   else sessionStorage.removeItem(dayKey);
+  }catch{}
+  if(view)dayTimer=setTimeout(()=>update(),Math.max(0,view.until-Date.now()));
+ }
+ function restoreDays(){
+  const previous=dayView.previous;
+  setDayView(null);
+  chooseDay(previous);
+ }
+ dayToggle.onclick=()=>{
+  if(dayView)return restoreDays();
+  setDayView({previous:selectedDay,until:Date.now()+dayDuration});
+  chooseDay(today());
+ };
+ $('.note-tools').append(pastToggle,dayToggle);
+ controller.signal.addEventListener('abort',()=>clearTimeout(dayTimer),{once:true});
  const trash=part('calendar-trash');
  trash.setAttribute('role','img');trash.setAttribute('aria-label','Drag a task here to delete it');trash.title='Drag a task here to delete it';
  trash.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>';
@@ -205,9 +233,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(markedDay!==date){
    const followToday=selectedDay===markedDay&&!editor.open&&!dialog.open&&!overlap.open&&!picker.open&&!drag&&!touch&&!resize;
    markedDay=date;
-   if(followToday)chooseDay(date);
+   if(dayView||followToday)chooseDay(date);
    else queueUpdate();
   }
+  if(dayView&&Date.now()>=dayView.until)update();
   const elapsed=now.getSeconds()*1000+now.getMilliseconds();
   clockTimer=setTimeout(markCurrentTime,60_000-elapsed+50);
  }
@@ -262,6 +291,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  function update(prepareHidden=false){
   if(disposed||(!visible&&!prepareHidden)||drag||touch||resize)return;
+  if(dayView&&Date.now()>=dayView.until)return restoreDays();
   const current=today();
   const month=monthOf(selectedDay);
   const cutoff=hidePast&&week===weekOf(current)&&month===monthOf(current)?current:null;
@@ -273,7 +303,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   let visibleDays=0;
   for(const [day,heading] of headings){
    const active=day===selectedDay;
-   const hidden=monthOf(day)!==month||(cutoff!==null&&day<cutoff);
+   const hidden=dayView?day!==selectedDay:monthOf(day)!==month||(cutoff!==null&&day<cutoff);
    if(!hidden)visibleDays++;
    if(heading.hidden!==hidden)heading.hidden=hidden;
    if(heading.getAttribute('aria-pressed')!==String(active))heading.setAttribute('aria-pressed',String(active));
@@ -347,6 +377,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  function chooseDay(day,scrollToStart=true){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
+  if(dayView&&day!==today())setDayView(null);
   if(selectedDay!==day)initialScroll=scrollToStart;
   selectedDay=day;
   const start=weekOf(day);
@@ -795,6 +826,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  else window.addEventListener('load',scheduleWeather,{...options,once:true});
  document.addEventListener('visibilitychange',markCurrentTime,options);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlap.open)overlap.close();},options);
+ setDayView(dayView);
  chooseDay(selectedDay);
  markCurrentTime();
  const stopSchedules=watchSchedules?.(setSchedules);
