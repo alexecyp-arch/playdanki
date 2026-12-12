@@ -85,7 +85,11 @@ html=html.replace('src="account.js"','src="account.js?v='+runtimeVersion+'"');
 html=html.replace('</body>','<script defer src="atlas-navigation.js?v='+runtimeVersion+'"></script></body>');
 await fs.writeFile(new URL('dist/atlas-navigation.js',root),(await fs.readFile(new URL('src/atlas-navigation.js',root),'utf8')).replaceAll('ATLAS_RELEASE',atlasVersion));
 const privateRoutesTag='<script defer src="/private-routes.js?v='+runtimeVersion+'"></script>';
-const addPrivateRoutes=page=>page.replace('</head>',privateRoutesTag+'</head>');
+// Start the shared sign-in and data modules while the page is still parsing.
+const calendarRuntime=await fs.readFile(new URL('src/temponotes/runtime.js',root),'utf8');
+const firebasePreloads=[...calendarRuntime.matchAll(/from '(https:\/\/www\.gstatic\.com\/firebasejs\/[^']+)'/g)]
+ .map(([,url])=>'<link rel="modulepreload" href="'+url+'">').join('');
+const addPrivateRoutes=page=>page.replace('</head>',firebasePreloads+privateRoutesTag+'</head>');
 html=addPrivateRoutes(html);
 await fs.writeFile(new URL('dist/private-routes.js',root),(await fs.readFile(new URL('src/private-routes.js',root),'utf8')).replace('PRIVATE_ROUTES_RELEASE',runtimeVersion));
 
@@ -110,7 +114,8 @@ await fs.writeFile(new URL('dist/account.js',root),(await fs.readFile(new URL('s
 
 await fs.cp(new URL('src/temponotes/',root),new URL('dist/temponotes/',root),{recursive:true,filter:source=>!source.endsWith('.tsx')&&!source.endsWith('background.jpg')});
 const notesHtml=(await fs.readFile(new URL('src/temponotes/index.html',root),'utf8'))
- .replace('</head>','<link rel="modulepreload" href="/temponotes/runtime.js?v='+runtimeVersion+'"></head>')
+ .replace('</head>',['runtime.js','ui.js','notes-store.mjs','calendar-store.mjs']
+  .map(file=>'<link rel="modulepreload" href="/temponotes/'+file+'?v='+runtimeVersion+'">').join('')+'</head>')
  .replace('src="./bootstrap.js"','src="./bootstrap.js?v='+runtimeVersion+'"')
  .replace('src="./autumn.js"','src="./autumn.js?v='+runtimeVersion+'"')
  .replace('src="./private-page-navigation.js"','src="./private-page-navigation.js?v='+runtimeVersion+'"');

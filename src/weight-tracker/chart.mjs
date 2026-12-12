@@ -130,12 +130,13 @@ function drawSeries(svg,data,{unit,axis,step,today,daily=false,selectedId=null,o
   const label=valueLabel(p.value)+' · '+(daily?dateLabel(p.time):entryDateTime.format(p.time)),selected=p.id===selectedId;
   const group=add('g',{'aria-label':label,'data-entry':p.id,class:isBmi?'bmi-point':daily?'protein-point':'weight-point',...(isBmi?{'data-bmi':p.value,'data-date':p.id}:{}),...(onSelect?{role:'button',tabindex:0,'aria-pressed':String(selected)}:{})});
   for(const attrs of [{cx:pointX(p),cy:y(p.value),r:14,fill:'transparent'},{cx:pointX(p),cy:y(p.value),r:p===latest?(selected?8:7):selected?5:3,fill:isBmi?bmiColor:selected?'#a9c7ff':p===latest?'#92e0b1':'#fff',...(p===latest?{stroke:'var(--danki-bg, #071e48)','stroke-width':2}:{})}]){const circle=document.createElementNS(namespace,'circle');for(const [k,v]of Object.entries(attrs))circle.setAttribute(k,v);group.append(circle);}
+  const dot=group.lastElementChild;
   if(p.value<data.y[0]){
    const px=pointX(p);
    add('path',{d:`M ${px-4} ${bottom+2} l 8 0 -4 5 z`,fill:isBmi?bmiColor:'#fff'},undefined,group);
   }
   if(onSelect){
-   const point={group,dot:group.lastElementChild,latest:p===latest};
+   const point={group,dot,latest:p===latest};
    if(selected)selectedPoint=point;
    const select=()=>{
     if(onSelect(p.id)===false||selectedPoint===point)return;

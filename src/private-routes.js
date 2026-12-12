@@ -11,12 +11,25 @@
     !event.defaultPrevented && event.button === 0 && !event.ctrlKey &&
     !event.metaKey && !event.shiftKey && !event.altKey;
   const homeGames='/games/';
+  const canWarm = () => !document.hidden && !navigator.connection?.saveData &&
+    !/(^|-)2g$/.test(navigator.connection?.effectiveType || '');
   const canonical = path => path === '/tempotasks/' ? '/' : path;
   const linkPath = link => link?.origin === location.origin ? canonical(link.pathname) : '';
+  function onIntent(prepareRoute) {
+    const visit = event => {
+      const link = event.target.closest?.(links);
+      if (!link || link.contains(event.relatedTarget) || !canWarm()) return;
+      const path = linkPath(link);
+      if (routes.get(path)?.warm !== false && routes.has(path)) prepareRoute(path);
+    };
+    document.addEventListener('pointerover', visit);
+    document.addEventListener('focusin', visit);
+  }
   let embedded = false;
   if (parent !== window) {
     try { embedded = window.frameElement?.classList.contains('private-route-frame'); } catch {}
     if (!embedded) return;
+    onIntent(path => parent.postMessage({type: 'danki-private-prepare', path}, location.origin));
     document.addEventListener('click', event => {
       const path = linkPath(event.target.closest?.(links));
       if (!regularClick(event) || (path !== homeGames && !routes.has(path))) return;
@@ -74,8 +87,7 @@
   }
 
   function scheduleWarmup() {
-    if (!uid || document.hidden || warming || navigator.connection?.saveData ||
-        /(^|-)2g$/.test(navigator.connection?.effectiveType || '')) return;
+    if (!uid || !canWarm() || warming) return;
     if ([...frames.values()].some(record => !record.loaded)) return;
     const path = [...routes.keys()].find(candidate => routes.get(candidate).warm !== false && candidate !== hostPath && !frames.has(candidate));
     if (!path) return;
@@ -107,13 +119,13 @@
   function display(path) {
     const old = active;
     clearTimeout(fallback);
-    if (old && old !== path) showFrame(frames.get(old), false);
     if (!path) {
       hide();
       document.title = hostTitle;
       returnLink?.focus({preventScroll: true});
       return;
     }
+    if (old && old !== path) showFrame(frames.get(old), false);
     active = path;
     const record = prepare(path);
     window.dispatchEvent(new CustomEvent('danki-view-opening', {detail: record.route.id}));
@@ -171,6 +183,10 @@
     scheduleWarmup();
   });
   document.addEventListener('visibilitychange', scheduleWarmup);
+  function prepareOnIntent(path) {
+    if (uid && path !== hostPath && routes.has(path) && routes.get(path).warm !== false && canWarm()) prepare(path);
+  }
+  onIntent(prepareOnIntent);
   document.addEventListener('click', event => {
     const link = event.target.closest?.(links);
     const path = linkPath(link);
@@ -185,6 +201,7 @@
   });
   window.addEventListener('message', event => {
     if (!uid || !active || event.origin !== location.origin || event.source !== frames.get(active)?.frame.contentWindow) return;
+    if (event.data?.type === 'danki-private-prepare') prepareOnIntent(event.data.path);
     if (event.data?.type === 'danki-private-navigate') go(event.data.path);
     if (event.data?.type === 'danki-frame-blocked') location.assign(active);
   });

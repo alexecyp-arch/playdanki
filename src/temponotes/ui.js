@@ -84,11 +84,17 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
+ const pendingLabels=new Set();
  function fitLabels(){
-  if(labelFrame||!visible||disposed)return;
+  if(!pendingLabels.size||labelFrame||!visible||disposed)return;
   labelFrame=requestAnimationFrame(()=>{
    labelFrame=0;
-   const labels=grid.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview');
+   if(!visible||disposed)return;
+   const labels=[];
+   for(const column of pendingLabels){
+    if(column.clientWidth)labels.push(...column.querySelectorAll('.calendar-entry:not(.calendar-stack .calendar-entry),.calendar-entry-preview'));
+   }
+   pendingLabels.clear();
    for(const label of labels)label.style.removeProperty('font-size');
    const fitted=[];
    for(const label of labels){
@@ -106,8 +112,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    }
   });
  }
- const labelObserver=new ResizeObserver(fitLabels);
- labelObserver.observe(grid);
+ const labelObserver=new ResizeObserver(entries=>{
+  for(const entry of entries)if(entry.contentRect.width)pendingLabels.add(entry.target);
+  fitLabels();
+ });
  const hidePastKey='danki:calendar-hide-past';
  let hidePast=true;
  try{hidePast=localStorage.getItem(hidePastKey)!=='off';}catch{}
@@ -172,7 +180,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   }
   if(weatherLink.hidden)void loadWeather(true);
  };
- let clockTimer,markedDay,markedSlot=-1;
+ let clockTimer,markedDay=selectedDay,markedSlot=-1;
  function markCurrentTime(){
   clearTimeout(clockTimer);
   if(disposed||!visible||document.hidden)return;
@@ -187,7 +195,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    if(document.readyState==='complete')scheduleWeather();
   }
   hours.children[slot].firstElementChild.textContent=clockLabel(now.getHours(),now.getMinutes());
-  if(markedDay!==date){markedDay=date;queueUpdate();}
+  if(markedDay!==date){
+   const followToday=selectedDay===markedDay&&!editor.open&&!dialog.open&&!overlap.open&&!picker.open&&!drag&&!touch&&!resize;
+   markedDay=date;
+   if(followToday)chooseDay(date);
+   else queueUpdate();
+  }
   const elapsed=now.getSeconds()*1000+now.getMilliseconds();
   clockTimer=setTimeout(markCurrentTime,60_000-elapsed+50);
  }
@@ -207,7 +220,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    .map(t=>({id:t.id,body:t.body,eternal:true,origin:day,length:t.durations?.[weekday]||1,startSlot:t.startSlot}));
  }
  const displayed=new Map(),columns=new Map(),headings=new Map(),dirty=new Set(),dueByDay=new Map();
- let initialScroll=true;
+ let initialScroll=true,prepared=visible;
  function dueOn(day){
   if(!dueByDay.has(day))dueByDay.set(day,recurring(day));
   return dueByDay.get(day);
@@ -224,6 +237,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  function mountWeek(){
   const headers=document.createDocumentFragment(),body=document.createDocumentFragment();
+  labelObserver.disconnect();pendingLabels.clear();
   columns.clear();headings.clear();dirty.clear();displayed.clear();dueByDay.clear();
   headers.append(gutter);body.append(hours);
   for(const day of days){
@@ -235,11 +249,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    heading.dataset.day=day;headings.set(day,heading);headers.append(heading);
    const column=part('calendar-column'),label=dateLabel.format(dateOf(day));
    column.setAttribute('aria-label',label);columns.set(day,{column,label});body.append(column);dirty.add(day);
+   labelObserver.observe(column);
   }
   head.replaceChildren(headers);grid.replaceChildren(body);
  }
- function update(){
-  if(disposed||!visible||drag||touch||resize)return;
+ function update(prepareHidden=false){
+  if(disposed||(!visible&&!prepareHidden)||drag||touch||resize)return;
   const current=today();
   const month=monthOf(selectedDay);
   const cutoff=hidePast&&week===weekOf(current)&&month===monthOf(current)?current:null;
@@ -253,17 +268,20 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    const active=day===selectedDay;
    const hidden=monthOf(day)!==month||(cutoff!==null&&day<cutoff);
    if(!hidden)visibleDays++;
-   heading.hidden=hidden;
-   heading.setAttribute('aria-pressed',String(active));
-   if(day===current)heading.setAttribute('aria-current','date');else heading.removeAttribute('aria-current');
+   if(heading.hidden!==hidden)heading.hidden=hidden;
+   if(heading.getAttribute('aria-pressed')!==String(active))heading.setAttribute('aria-pressed',String(active));
+   if(day===current){
+    if(!heading.hasAttribute('aria-current'))heading.setAttribute('aria-current','date');
+   }else heading.removeAttribute('aria-current');
    const {column}=columns.get(day);
-   column.hidden=hidden;
+   if(column.hidden!==hidden)column.hidden=hidden;
    column.classList.toggle('calendar-active-day',active);
   }
   $('.app').style.setProperty('--calendar-days',visibleDays||7);
   for(const day of dirty){
-   const {column,label}=columns.get(day),fragment=document.createDocumentFragment();
+   const {column,label}=columns.get(day);
    if(column.hidden||(oneDay.matches&&day!==selectedDay))continue;
+   const fragment=document.createDocumentFragment();
    const saved=slots.get(day),entries=saved?daySlots(saved,dueOn(day),day):null;
    if(entries)displayed.set(day,entries);
    for(let slot=0;slot<SLOTS_PER_DAY;){
@@ -300,11 +318,25 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     fragment.append(cell);slot+=rows;
    }
    column.replaceChildren(fragment);
+   pendingLabels.add(column);
    dirty.delete(day);
   }
-  controls();scrollToTasks();fitLabels();
+  controls();
+  if(visible){scrollToTasks();fitLabels();}
  }
- function queueUpdate(){if(visible&&!paint)paint=requestAnimationFrame(()=>{paint=0;update();});}
+ function queueUpdate(){
+  if(disposed||paint)return;
+  if(visible){
+   paint=requestAnimationFrame(()=>{paint=0;update();});
+   return;
+  }
+  // Prepare the first grid once during idle time. Later hidden changes wait for the user to return.
+  if(prepared||!loadedSchedules||!slots.has(selectedDay)||!window.requestIdleCallback)return;
+  prepared=true;
+  window.requestIdleCallback(()=>{
+   if(!disposed&&!visible&&!document.hidden)update(true);
+  });
+ }
  function chooseDay(day,scrollToStart=true){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(dateOf(day).getTime()))return;
   if(selectedDay!==day)initialScroll=scrollToStart;
@@ -354,7 +386,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   return item.members.map(({start,entry})=>({entry,from:{day:item.from.day,slot:start},to:{day:to.day,slot:start+delta}}));
  }
  function canDrop(item,cell,y){
-  return !!item&&cell&&!cell.disabled&&moveGroup(item,point(cell,y)).every(c=>c.to.slot>=0&&c.to.slot+(c.entry.length||1)<=SLOTS_PER_DAY);
+  if(!item||!cell||cell.disabled)return false;
+  const delta=point(cell,y).slot-item.from.slot;
+  return item.members.every(({start,entry})=>start+delta>=0&&start+delta+(entry.length||1)<=SLOTS_PER_DAY);
  }
  async function place(item,cell,y){
   if(!canDrop(item,cell,y)){say('Choose a time within the same day.');return;}
@@ -485,15 +519,20 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const overTrash=!resize&&trash.contains(document.elementFromPoint(x,y));
   trash.classList.toggle('calendar-trash-active',overTrash);
   const band=Math.min(edge,Math.max(0,(bounds.bottom-top)/3));
+  let scrolling=false;
   if(!overTrash&&band&&x>=bounds.left-edge&&x<=bounds.right+edge){
    const distance=y<top+band?y-top-band:y>bounds.bottom-band?y-bounds.bottom+band:0;
    const frames=lastScrollFrame?Math.min((now-lastScrollFrame)/16.67,2):1;
-   if(distance)scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*14*frames);
+   if(distance){
+    const before=scroller.scrollTop;
+    scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*14*frames);
+    scrolling=scroller.scrollTop!==before;
+   }
   }
-  lastScrollFrame=now;
+  lastScrollFrame=scrolling?now:0;
   if(resize)updateResize(y);
   else highlight(overTrash?null:cellAt(x,y),item,y);
-  scrollFrame=requestAnimationFrame(scrollDrag);
+  if(scrolling)scrollFrame=requestAnimationFrame(scrollDrag);
  }
  function trackDrag(x,y){
   dragPoint={x,y};
@@ -514,11 +553,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  },options);
  grid.ondrop=event=>{
   if(!drag)return;event.preventDefault();
-  const item=drag;drag=null;stopDragScroll();void place(item,cellAt(event.clientX,event.clientY),event.clientY);
+  const item=drag;drag=null;stopDragScroll();void place(item,cellAt(event.clientX,event.clientY),event.clientY);queueUpdate();
  };
  trash.ondrop=event=>{
   if(!drag)return;event.preventDefault();
-  const item=drag;drag=null;stopDragScroll();void deleteDragged(item);
+  const item=drag;drag=null;stopDragScroll();void deleteDragged(item);queueUpdate();
  };
  document.addEventListener('dragend',()=>{if(!drag)return;drag=null;stopDragScroll();queueUpdate();},options);
  document.addEventListener('pointerdown',event=>{
@@ -633,7 +672,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(!disposed){if(success){input.value='';editor.close();}controls();}
  };
  window.addEventListener('focus',()=>{markCurrentTime();scheduleWeather();},options);
- window.addEventListener('temponotes-visibility',e=>{visible=e.detail!==false;markCurrentTime();if(visible){queueUpdate();scheduleWeather();}fitLabels();},options);
+ window.addEventListener('temponotes-visibility',e=>{
+  visible=e.detail!==false;markCurrentTime();
+  if(visible){prepared=true;if(dirty.size||initialScroll)queueUpdate();scheduleWeather();fitLabels();}
+ },options);
  oneDay.addEventListener('change',queueUpdate,options);
  if(document.readyState==='complete')scheduleWeather();
  else window.addEventListener('load',scheduleWeather,{...options,once:true});

@@ -42,9 +42,19 @@ function counts(){
 }
 function paint(account,rows,revision,ready){
  if(!active(account)||revision<account.revision)return;
+ const previous=account.rows;
  account.revision=revision;account.ready=ready;account.rows=rows;
  const entries=document.createDocumentFragment();
- rows.forEach((row,index)=>{
+ for(let index=0;index<rows.length;index++){
+  const row=rows[index];
+  if(index<previous.length){
+   if(previous[index].title!==row.title){
+    const item=list.children[index];
+    item.querySelector('span').textContent=row.title;
+    item.querySelector('button').setAttribute('aria-label','Delete '+row.title);
+   }
+   continue;
+  }
   const item=document.createElement('li'),content=document.createElement('div'),label=document.createElement('span'),remove=document.createElement('button');
   content.className='book-row';
   label.textContent=row.title;
@@ -52,13 +62,18 @@ function paint(account,rows,revision,ready){
   remove.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   remove.setAttribute('aria-label','Delete '+row.title);
   content.append(label,remove);item.append(content);entries.append(item);
- });
- list.replaceChildren(entries);counts();controls(account);
+ }
+ while(list.children.length>rows.length)list.lastElementChild.remove();
+ if(entries.childElementCount)list.append(entries);
+ counts();controls(account);
 }
 function controls(account){
  const disabled=!account.ready||account.saving;
  add.disabled=importButton.disabled=disabled;
- for(const button of list.querySelectorAll('button'))button.disabled=disabled;
+ if(account.buttonsDisabled!==disabled||account.buttonCount!==list.children.length){
+  for(const button of list.querySelectorAll('button'))button.disabled=disabled;
+  account.buttonsDisabled=disabled;account.buttonCount=list.children.length;
+ }
 }
 function clear(){
  window.dispatchEvent(new Event('danki-private-auth-clearing'));

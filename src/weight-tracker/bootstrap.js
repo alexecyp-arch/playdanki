@@ -11,6 +11,9 @@ function scheduleChart(){
  if(pendingChart)return;
  pendingChart=requestAnimationFrame(()=>{pendingChart=0;render();});
 }
+function refreshChartSize(){
+ if(chartSize!==currentChartSize()||chartDay!==new Date().toDateString())scheduleChart();
+}
 let store=null,entries=[],unit='KG',ready=false,saving=false,generation=0,selectedId=null,targetKg=null,heightM=null,bodyFatAge=null,targetReady=false;
 function controls(){const disabled=!ready||saving||!navigator.onLine;$('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;$('set-target').disabled=$('set-height').disabled=$('set-age').disabled=!targetReady||saving||!navigator.onLine;}
 function renderWeightSummary(){
@@ -65,7 +68,11 @@ onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('
    targetKg=kg;heightM=savedHeight;bodyFatAge=savedAge;targetReady=online;
    if(chartChanged)scheduleChart();
    else{renderWeightSummary();controls();}
-  },onChange:rows=>{if(current!==generation)return;entries=rows;scheduleChart();},onStatus:(text,online)=>{if(current!==generation)return;ready=online;if(!saving)$('status').textContent=text;controls();}});
+  },onChange:rows=>{
+   if(current!==generation)return;
+   if(entries.length===rows.length&&rows.every((row,i)=>row.id===entries[i].id&&row.time===entries[i].time&&row.kg===entries[i].kg))return;
+   entries=rows;scheduleChart();
+  },onStatus:(text,online)=>{if(current!==generation)return;ready=online;if(!saving)$('status').textContent=text;controls();}});
 });
 for(const next of ['KG','LB'])$(next.toLowerCase()).addEventListener('click',()=>{const kg=kilograms($('weight').value,unit),target=kilograms($('target-weight').value,unit);unit=next;if(kg!==null)$('weight').value=Number(weight(kg,unit).toFixed(4));if(target!==null)$('target-weight').value=Number(weight(target,unit).toFixed(4));for(const id of ['weight','target-weight'])$(id).max=unit==='KG'?'1000':'2204.6226';$('target-unit').textContent=unit;$('kg').setAttribute('aria-pressed',String(unit==='KG'));$('lb').setAttribute('aria-pressed',String(unit==='LB'));render();});
 $('weight-form').addEventListener('submit',async event=>{event.preventDefault();if(saving||!store||!ready)return;const current=generation;saving=true;controls();$('status').textContent='SAVING';try{await store.add($('weight').value,unit);if(current!==generation)return;$('weight').value='';$('status').textContent='SAVED';}catch(error){if(current===generation)$('status').textContent=navigator.onLine?error.message==='WEIGHT'?'WEIGHT':'RETRY':'OFFLINE';}finally{if(current===generation){saving=false;controls();}}});
@@ -112,12 +119,12 @@ new ResizeObserver(([entry])=>{
  const width=entry.contentRect.width;
  if(width===chartWidth)return;
  chartWidth=width;
- if(width>0)scheduleChart();
+ if(width>0)refreshChartSize();
 }).observe($('chart').parentElement);
 window.addEventListener('message',event=>{
  if(parent!==window&&event.source===parent&&event.origin===location.origin&&
     event.data?.type==='danki-weight-visibility'&&event.data.visible){
-   if(chartSize!==currentChartSize()||chartDay!==new Date().toDateString())scheduleChart();
+   refreshChartSize();
  }
-});window.addEventListener('resize',scheduleChart);scheduleChart();
+});window.addEventListener('resize',refreshChartSize);scheduleChart();
 setInterval(()=>{if(!document.hidden&&new Date().toDateString()!==chartDay)scheduleChart();},30000);
