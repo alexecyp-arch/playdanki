@@ -69,6 +69,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    <button type="button" class="calendar-popup-close" data-action="close" aria-label="Close task">${closeIcon}</button>
    <h2 id="calendar-details-title"></h2><label class="sr-only" for="calendar-edit-text">Task text</label>
    <textarea id="calendar-edit-text" maxlength="10000" rows="3" required></textarea><p class="calendar-duration"></p>
+   <section class="calendar-times" hidden>
+    <label>Start<select id="calendar-start"></select></label>
+    <label>End<select id="calendar-end"></select></label>
+   </section>
    <label>Color <select class="calendar-entry-color">${colorOptions}</select></label><div>
    <button type="button" data-action="delete">DELETE</button>
    </div><p class="calendar-edit-error" role="alert" hidden></p>
@@ -79,6 +83,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  pickerMonth.innerHTML=Array.from({length:12},(_,i)=>`<option value="${i}">${monthLabel.format(new Date(2026,i,1))}</option>`).join('');
  const input=$('#note'),send=$('.send'),destination=$('.calendar-destination'),message=$('.calendar-message'),dialog=$('.calendar-details');
  const editText=$('#calendar-edit-text'),editError=$('.calendar-edit-error');
+ const timeFields=$('.calendar-times'),startField=$('#calendar-start'),endField=$('#calendar-end');
  let editTimer,labelFrame=0;
  const overlap=$('.calendar-overlap'),overlapList=overlap.querySelector('ul');
  const controller=new AbortController(),options={signal:controller.signal};
@@ -153,6 +158,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  weatherLink.title='Open-Meteo forecast · median of today’s hourly temperatures, rounded';
  gutter.append(weatherButton,weatherLink);
  const oneDay=matchMedia('(max-width:700px)');
+ const phone=matchMedia('(max-width:700px), (pointer:coarse) and (max-height:550px)');
  let weather,weatherIdle=false;
  async function loadWeather(prompt=false){
   if(!visible||disposed||document.hidden)return;
@@ -409,11 +415,28 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const minutes=(entry.length||1)*30,hours=Math.floor(minutes/60),rest=minutes%60;
   return [hours&&hours+' h',rest&&rest+' min'].filter(Boolean).join(' ');
  }
+ function showTimes(){
+  if(!viewing)return;
+  const {day,slot,entry}=viewing;
+  dialog.querySelector('h2').textContent=phone.matches?dateLabel.format(dateOf(day)):dateTime(day,slot);
+  dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
+  timeFields.hidden=!phone.matches;
+  if(timeFields.hidden)return;
+  if(!startField.length){
+   for(let i=0;i<=SLOTS_PER_DAY;i++){
+    const label=i===SLOTS_PER_DAY?'Midnight':(i===1?'12:30':times[i])+(i<24?' AM':' PM');
+    if(i<SLOTS_PER_DAY)startField.add(new Option(label,i));
+    if(i>0)endField.add(new Option(label,i));
+   }
+  }
+  startField.value=slot;endField.value=slot+(entry.length||1);
+  for(const option of endField.options)option.disabled=Number(option.value)<=slot;
+ }
+ phone.addEventListener('change',showTimes,options);
  function inspect(day,slot,entry){
   viewing={day,slot,entry,body:taskText(entry)};
-  dialog.querySelector('h2').textContent=dateTime(day,slot);
+  showTimes();
   editText.value=viewing.body;editError.hidden=true;
-  dialog.querySelector('.calendar-duration').textContent='Duration · '+duration(entry);
   entryColor.value=calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color);
   dialog.querySelector('[data-action="delete"]').title=entry.eternal?'Delete this occurrence':'Delete task';
   dialog.showModal();
@@ -500,11 +523,32 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const dropPreview=part('calendar-drop-preview');
  dropPreview.setAttribute('aria-hidden','true');
  let previewStart=-1,previewEnd=-1;
+ // On a phone, keep the half-hour under the finger attached to the same part of the task.
+ function touchTarget(state,x,y){
+  if(!state.anchor)return {cell:cellAt(x,y),y};
+  const {column,offset,min,max}=state.anchor;
+  const rect=column.getBoundingClientRect(),row=rect.height/SLOTS_PER_DAY;
+  const slot=Math.max(min,Math.min(max,Math.round((y-rect.top-offset)/row)));
+  return {cell:state.chip,y:rect.top+(slot+.5)*row};
+ }
+ function showTouchTime(state,start,end){
+  if(!state.mobile)return;
+  if(!state.badge){
+   state.badge=part('calendar-touch-time');
+   state.badge.setAttribute('aria-hidden','true');
+   document.body.append(state.badge);
+  }
+  const text=times[start]+'-'+times[end];
+  if(state.badge.textContent!==text)state.badge.textContent=text;
+  const x=Math.max(63,Math.min(innerWidth-63,state.x));
+  state.badge.style.transform='translate('+x+'px,'+(state.y>100?state.y-80:state.y+40)+'px) translateX(-50%)';
+ }
  function highlight(cell,item,y){
   if(!cell||!canDrop(item,cell,y)){dropPreview.remove();return;}
   const column=cell.parentElement,changes=moveGroup(item,point(cell,y));
   const start=Math.min(...changes.map(({to})=>to.slot));
   const end=Math.max(...changes.map(({to,entry})=>to.slot+(entry.length||1)));
+  if(touch)showTouchTime(touch,start,end);
   if(dropPreview.parentElement===column&&previewStart===start&&previewEnd===end)return;
   previewStart=start;previewEnd=end;
   dropPreview.style.setProperty('--drop-start',start);
@@ -527,13 +571,18 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    const frames=lastScrollFrame?Math.min((now-lastScrollFrame)/16.67,2):1;
    if(distance){
     const before=scroller.scrollTop;
-    scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*14*frames);
+    const speed=touch?.mobile||resize?.mobile?8:14;
+    scroller.scrollTop+=Math.sign(distance)*Math.ceil(Math.min(1,Math.abs(distance)/band)*speed*frames);
     scrolling=scroller.scrollTop!==before;
    }
   }
   lastScrollFrame=scrolling?now:0;
   if(resize)updateResize(y);
-  else highlight(overTrash?null:cellAt(x,y),item,y);
+  else if(touch){
+   const target=touchTarget(touch,x,y);
+   if(touch.badge)touch.badge.hidden=overTrash||!target.cell;
+   highlight(overTrash?null:target.cell,item,target.y);
+  }else highlight(overTrash?null:cellAt(x,y),item,y);
   if(scrolling)scrollFrame=requestAnimationFrame(scrollDrag);
  }
  function trackDrag(x,y){
@@ -562,32 +611,46 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const item=drag;drag=null;stopDragScroll();void deleteDragged(item);queueUpdate();
  };
  document.addEventListener('dragend',()=>{if(!drag)return;drag=null;stopDragScroll();queueUpdate();},options);
+ document.addEventListener('contextmenu',event=>{
+  if((touch?.mobile||resize?.mobile)&&event.target.closest('.calendar-filled,.calendar-overlap-task'))event.preventDefault();
+ },options);
  document.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||touch||resize)return;
+  const mobile=event.pointerType==='touch'&&phone.matches;
+  if(mobile)ignoreTouchClick=0;
   const hit=event.pointerType==='touch'?document.elementFromPoint(event.clientX,event.clientY):event.target;
   const handle=hit?.closest('.calendar-resize');
-  if(handle&&event.isPrimary&&event.button===0){
-   event.preventDefault();
+  if(handle&&event.button===0){
+   if(!mobile)event.preventDefault();
    const cell=handle.closest('.calendar-slot'),item=entryFor(cell);if(!item)return;
-   handle.setPointerCapture(event.pointerId);
+   (mobile?cell:handle).setPointerCapture(event.pointerId);
    const edge=handle.dataset.edge,rect=cell.parentElement.getBoundingClientRect();
    const start=Math.max(...item.members.map(m=>m.start)),end=Math.min(...item.members.map(m=>m.start+(m.entry.length||1)));
    const boundary=edge==='top'?start:end,offset=event.clientY-rect.top-boundary*(rect.height/SLOTS_PER_DAY);
-   resize={id:event.pointerId,edge,cell,item,start,end,offset,boundary};
+   resize={id:event.pointerId,edge,cell,item,start,end,offset,boundary,mobile,x:event.clientX,y:event.clientY};
    return;
   }
   const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');
-  if(!chip||event.pointerType!=='touch'||touch)return;
+  if(!chip||event.pointerType!=='touch')return;
   const item=overlapEntries.get(chip)||entryFor(chip);if(!item)return;
-  chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY};
+  chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY,mobile};
+  if(mobile&&oneDay.matches&&chip.classList.contains('calendar-filled')){
+   const column=chip.parentElement,rect=column.getBoundingClientRect();
+   const offset=event.clientY-rect.top-item.from.slot*rect.height/SLOTS_PER_DAY;
+   const min=item.from.slot-Math.min(...item.members.map(m=>m.start));
+   const max=item.from.slot+SLOTS_PER_DAY-Math.max(...item.members.map(m=>m.start+(m.entry.length||1)));
+   touch.anchor={column,offset,min,max};
+  }
  },options);
  function updateResize(y){
    const {cell,item,edge,start,end,offset}=resize,rect=cell.parentElement.getBoundingClientRect();
    const row=rect.height/SLOTS_PER_DAY;
    const boundary=Math.max(0,Math.min(SLOTS_PER_DAY,Math.round((y-rect.top-offset)/row)));
-   if(boundary===resize.boundary)return;
-   resize.boundary=boundary;
    const first=edge==='top'?Math.min(boundary,end-1):start;
    const last=edge==='bottom'?Math.max(boundary,start+1):end;
+   showTouchTime(resize,first,last);
+   if(boundary===resize.boundary)return;
+   resize.boundary=boundary;
    const next={day:item.from.day,slot:first},length=last-first;
    if(length>0){
     if(!resize.preview){resize.preview=part('calendar-resize-preview');cell.parentElement.append(resize.preview);}
@@ -603,30 +666,39 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  document.addEventListener('pointermove',event=>{
   if(resize?.id===event.pointerId){
-   trackDrag(event.clientX,event.clientY);updateResize(event.clientY);return;
+   if(resize.mobile&&!resize.moving&&Math.abs(event.clientY-resize.y)<10)return;
+   resize.moving=true;resize.x=event.clientX;resize.y=event.clientY;
+   trackDrag(event.clientX,event.clientY);return;
   }
   if(touch?.id!==event.pointerId)return;
-  if(!touch.ghost&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<7)return;
-  if(!touch.ghost){touch.ghost=part('calendar-ghost');touch.ghost.textContent=touch.chip.textContent;document.body.append(touch.ghost);}
-  touch.x=event.clientX;touch.y=event.clientY;touch.ghost.style.transform='translate('+touch.x+'px,'+touch.y+'px)';
+  if(!touch.moving&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)<(touch.mobile?10:7))return;
+  touch.moving=true;
+  if(!touch.mobile&&!touch.ghost){touch.ghost=part('calendar-ghost');touch.ghost.textContent=touch.chip.textContent;document.body.append(touch.ghost);}
+  touch.x=event.clientX;touch.y=event.clientY;
+  if(touch.ghost)touch.ghost.style.transform='translate('+touch.x+'px,'+touch.y+'px)';
   trackDrag(touch.x,touch.y);
  },options);
  function endTouch(event){
   if(resize?.id===event.pointerId){
-   const change=resize;resize=null;stopDragScroll();change.preview?.remove();ignoreTouchClick=performance.now()+350;
+   if(resize.moving&&event.type==='pointerup')updateResize(event.clientY);
+   const change=resize;resize=null;stopDragScroll();change.preview?.remove();change.badge?.remove();
+   if(!change.mobile||change.moving)ignoreTouchClick=performance.now()+350;
    if(event.type==='pointerup'&&change.changes?.length)void save({changes:change.changes});
    queueUpdate();return;
   }
   if(touch?.id!==event.pointerId)return;
   const dragTouch=touch;touch=null;stopDragScroll();
-  if(!dragTouch.ghost){if(dirty.size)queueUpdate();return;}
-  dragTouch.ghost.remove();
+  if(!dragTouch.moving){if(dirty.size)queueUpdate();return;}
+  dragTouch.ghost?.remove();dragTouch.badge?.remove();
   // Ignore the synthetic click that follows a drag on some touch browsers.
   ignoreTouchClick=performance.now()+350;
   queueUpdate();
   if(event.type==='pointerup'){
    if(trash.contains(document.elementFromPoint(event.clientX,event.clientY)))void deleteDragged(dragTouch.item);
-   else void place(dragTouch.item,cellAt(event.clientX,event.clientY),event.clientY);
+   else{
+    const target=touchTarget(dragTouch,event.clientX,event.clientY);
+    void place(dragTouch.item,target.cell,target.y);
+   }
   }
  }
  document.addEventListener('pointerup',endTouch,options);
@@ -644,24 +716,30 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   viewing=null;dialog.close();
  }
  dialog.oncancel=event=>{event.preventDefault();closeDetails();};
- async function saveDetails(){
+ async function saveDetails(timeChange=false){
   clearTimeout(editTimer);
   if(!viewing||disposed)return;
   const previous=viewing,{day,slot,entry}=previous;
   const body=editText.value.trim()||previous.body;
   const color=calendarColor(entryColor.value);
-  if(body===previous.body&&color===calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color))return;
+  const oldLength=entry.length||1;
+  const start=timeChange?Number(startField.value):slot;
+  let end=timeChange?Number(endField.value):slot+oldLength;
+  if(end<=start)end=Math.min(start+oldLength,SLOTS_PER_DAY);
+  if(start===slot&&end===slot+oldLength&&body===previous.body&&color===calendarColor(entry.color||schedules.find(t=>t.id===entry.id)?.color))return;
   const next={...entry,color,...(body===previous.body?{}:{body,...(entry.eternal?{customBody:true}:{})})};
-  const edited={day,slot,entry:next,body};viewing=edited;editError.hidden=true;
-  const location={day,slot};
-  if(!await save({entry:next,from:location,to:location})&&viewing===edited){
-   viewing=previous;
+  if(timeChange)next.length=end-start;
+  const edited={day,slot:start,entry:next,body};viewing=edited;editError.hidden=true;
+  if(timeChange)showTimes();
+  if(!await save({entry:next,from:{day,slot},to:{day,slot:start}})&&viewing===edited){
+   viewing=previous;showTimes();
    editError.textContent='Could not save your changes. Try again.';
    editError.hidden=false;
   }
  }
  editText.oninput=()=>{clearTimeout(editTimer);editTimer=setTimeout(saveDetails,300);};
- entryColor.onchange=saveDetails;
+ entryColor.onchange=()=>saveDetails();
+ startField.onchange=endField.onchange=()=>saveDetails(true);
  $('.calendar-cancel').onclick=()=>editor.close();
  editor.onclose=()=>{target=null;grid.querySelector('.calendar-selected')?.classList.remove('calendar-selected');controls();};
  input.oninput=controls;
@@ -687,5 +765,5 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  markCurrentTime();
  const stopSchedules=watchSchedules?.(setSchedules);
  if(!watchSchedules)void refresh();
- return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);cancelAnimationFrame(labelFrame);labelObserver.disconnect();touch?.ghost?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
+ return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);cancelAnimationFrame(labelFrame);labelObserver.disconnect();touch?.ghost?.remove();touch?.badge?.remove();resize?.badge?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
 }
