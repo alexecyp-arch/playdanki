@@ -1,7 +1,7 @@
 import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
 import {mountLocked} from './locked-ui.js';
-import {daySlots,SLOTS_PER_DAY} from './calendar-store.mjs';
+import {daySlots,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
 import {confirmDelete} from './confirm-delete.js';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
@@ -11,9 +11,10 @@ const weekday=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric'});
 const dateLabel=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
-const hourLabel=slot=>slot===0?'0':String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
-const clockLabel=(hour,minute)=>(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
-const tickLabel=slot=>slot===0?'':clockLabel(Math.floor(slot/2),slot%2*30);
+const clockLabel=(hour,minute)=>minute===0?String(hour%12||12):(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
+const times=Array.from({length:SLOTS_PER_DAY+1},(_,slot)=>clockLabel(Math.floor(slot/2),slot%2*30));
+const tickLabel=slot=>slot===0?'':times[slot];
+const taskRange=({start,entry})=>times[start]+'-'+times[Math.min(SLOTS_PER_DAY,start+(entry.length||1))];
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -98,7 +99,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    for(const label of labels)label.style.removeProperty('font-size');
    const fitted=[];
    for(const label of labels){
-    const height=label.closest('.calendar-filled').clientHeight-14;
+    const height=label.closest('.calendar-filled').clientHeight-18;
     if(height<=0)continue;
     const lineHeight=parseFloat(getComputedStyle(label).lineHeight);
     const fit=Math.max(1,Math.floor(height/lineHeight));
@@ -292,6 +293,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
     if(entry){
      cell.classList.add('calendar-filled');cell.classList.toggle('calendar-stack',stack);cell.draggable=true;
+     cell.dataset.range=stack?[...new Set(records.map(taskRange))].join(' · '):taskRange(records[0]);
      cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);
      cell.style.setProperty('--task-length',rows);
      const ends={top:slot===records[0].start,bottom:slot+rows===records[0].start+(entry.length||1)};

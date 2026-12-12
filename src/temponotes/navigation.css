@@ -640,6 +640,7 @@ html body #root .task-calendar button.calendar-weather{--danki-button:#41251b;--
 .calendar-drop-preview{position:absolute;inset-inline:2px;top:calc(var(--drop-start) * var(--slot) + 2px);height:calc(var(--drop-length) * var(--slot) - 6px);z-index:3;pointer-events:none;border:1px solid #79dd95;border-radius:4px;background:#79dd952b}
 .calendar-slot.calendar-filled{position:relative;background:transparent;border:0;border-bottom:3px solid #080809;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
 .calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#6da7ff 2px,var(--calendar-block-fill,var(--task-fill)) 2px);box-shadow:inset 0 1px #fff2,inset 0 -1px #0005,0 1px #0004;pointer-events:none}
+.calendar-slot.calendar-filled::after{content:attr(data-range);position:absolute;top:2px;left:6px;right:3px;text-align:left;font:400 8px/8px Arial,sans-serif;color:#ffffff50;color:color-mix(in srgb,var(--calendar-block-fill,var(--task-fill)) 69%,white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .calendar-slot.calendar-filled .calendar-entry{position:relative;top:1px;pointer-events:none}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{--calendar-block-fill:#60438a;cursor:grab;touch-action:none}
@@ -651,7 +652,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 :is(.calendar-overlap,.calendar-details) h2{padding-right:22px}
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
 .calendar-entry{min-width:0;max-width:100%;margin-inline:auto;font-size:13px}
-.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 17px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
+.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 21px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
 .calendar-stack .calendar-entry{display:flex;width:100%;justify-content:center;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
 .calendar-entry-plus{flex:none;font-size:18px;font-weight:800!important;line-height:1}

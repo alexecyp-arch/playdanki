@@ -1,8 +1,7 @@
 import {confirmDelete} from './confirm-delete.js';
 import {weekdays,validSchedule,noteColors} from './eternal.mjs';
-import {SLOTS_PER_DAY} from './calendar-store.mjs';
+import {SLOTS_PER_DAY,slotTime as timeLabel} from './calendar-store.mjs';
 const dayOrder=[1,2,3,4,5,6,0];
-const timeLabel=slot=>String(Math.floor(slot/2)).padStart(2,'0')+(slot%2?':30':':00');
 const lengthText=slots=>[Math.floor(slots/2)?Math.floor(slots/2)+' h':'',slots%2?'30 min':''].filter(Boolean).join(' ');
 export function mountEternal(root,request,{getSchedules,onChange,colors=Object.fromEntries(Object.entries(noteColors).map(([id,value])=>[id,[id.replaceAll('-',' '),value]])),defaultColor='brown'}){
  const confirmController=new AbortController();

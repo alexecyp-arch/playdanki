@@ -1,4 +1,5 @@
 export const SLOTS_PER_DAY=48;
+export const slotTime=slot=>slot===1?'00:30':Math.floor(slot/2)+(slot%2?':30':'');
 
 function sameOccurrence(a,b,day){
  return a?.id===b.id&&!!a.eternal===!!b.eternal&&(!b.eternal||(a.origin||day)===(b.origin||day));
