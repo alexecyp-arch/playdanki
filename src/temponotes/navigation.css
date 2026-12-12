@@ -712,6 +712,8 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 }
 @media(max-width:700px), (pointer:coarse) and (max-height:550px){
  .calendar-filled,.calendar-overlap-task{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ .calendar-slot.calendar-filled,.calendar-resize,.calendar-overlap-task{touch-action:pan-y}
+ .calendar-slot.calendar-filled.calendar-held,.calendar-overlap-task.calendar-held{outline:2px solid #8ce5a4;outline-offset:-2px}
  .calendar-resize{height:9px}
  .calendar-resize[data-edge="bottom"]{bottom:-3px}
  .calendar-resize::before,.calendar-resize::after{content:"";position:absolute;right:0;width:48px;height:24px}

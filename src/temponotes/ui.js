@@ -614,6 +614,25 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  document.addEventListener('contextmenu',event=>{
   if((touch?.mobile||resize?.mobile)&&event.target.closest('.calendar-filled,.calendar-overlap-task'))event.preventDefault();
  },options);
+ const holdDelay=450;
+ function beginHold(state){
+  if(!state.mobile)return;
+  state.holdTimer=setTimeout(()=>{
+   state.armed=true;
+   (state.cell||state.chip).classList.add('calendar-held');
+  },holdDelay);
+ }
+ function clearHold(state){
+  if(!state?.mobile)return;
+  clearTimeout(state.holdTimer);
+  (state.cell||state.chip).classList.remove('calendar-held');
+ }
+ // Keep ordinary swipes native. Only a stationary hold takes over the gesture.
+ function holdMove(event){
+  const state=touch||resize;
+  if(state?.armed&&event.cancelable&&event.touches.length===1)event.preventDefault();
+ }
+ for(const surface of [grid,overlapList])surface.addEventListener('touchmove',holdMove,{...options,passive:false});
  document.addEventListener('pointerdown',event=>{
   if(!event.isPrimary||touch||resize)return;
   const mobile=event.pointerType==='touch'&&phone.matches;
@@ -628,12 +647,14 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    const start=Math.max(...item.members.map(m=>m.start)),end=Math.min(...item.members.map(m=>m.start+(m.entry.length||1)));
    const boundary=edge==='top'?start:end,offset=event.clientY-rect.top-boundary*(rect.height/SLOTS_PER_DAY);
    resize={id:event.pointerId,edge,cell,item,start,end,offset,boundary,mobile,x:event.clientX,y:event.clientY};
+   beginHold(resize);
    return;
   }
   const chip=hit?.closest('.calendar-filled,.calendar-overlap-task');
   if(!chip||event.pointerType!=='touch')return;
   const item=overlapEntries.get(chip)||entryFor(chip);if(!item)return;
   chip.setPointerCapture(event.pointerId);touch={chip,id:event.pointerId,item,x:event.clientX,y:event.clientY,mobile};
+  beginHold(touch);
   if(mobile&&oneDay.matches&&chip.classList.contains('calendar-filled')){
    const column=chip.parentElement,rect=column.getBoundingClientRect();
    const offset=event.clientY-rect.top-item.from.slot*rect.height/SLOTS_PER_DAY;
@@ -665,6 +686,13 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    }
  }
  document.addEventListener('pointermove',event=>{
+  const state=touch||resize;
+  if(state?.mobile&&state.id===event.pointerId&&!state.armed){
+   if(!state.swiped&&Math.hypot(event.clientX-state.x,event.clientY-state.y)>=10){
+    state.swiped=true;clearHold(state);
+   }
+   return;
+  }
   if(resize?.id===event.pointerId){
    if(resize.mobile&&!resize.moving&&Math.abs(event.clientY-resize.y)<10)return;
    resize.moving=true;resize.x=event.clientX;resize.y=event.clientY;
@@ -679,6 +707,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   trackDrag(touch.x,touch.y);
  },options);
  function endTouch(event){
+  const state=touch||resize;
+  if(state?.mobile&&state.id===event.pointerId){
+   clearHold(state);
+   if(state.swiped||state.armed)ignoreTouchClick=performance.now()+350;
+  }
   if(resize?.id===event.pointerId){
    if(resize.moving&&event.type==='pointerup')updateResize(event.clientY);
    const change=resize;resize=null;stopDragScroll();change.preview?.remove();change.badge?.remove();
@@ -703,6 +736,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  document.addEventListener('pointerup',endTouch,options);
  document.addEventListener('pointercancel',endTouch,options);
+ controller.signal.addEventListener('abort',()=>clearHold(touch||resize),{once:true});
  dialog.onclick=async event=>{
   const action=event.target.closest('[data-action]')?.dataset.action;if(!action||!viewing)return;
   if(action==='close'){closeDetails();return;}
