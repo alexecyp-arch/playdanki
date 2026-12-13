@@ -670,6 +670,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 :is(.calendar-overlap,.calendar-details) h2{padding-right:22px}
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
 .calendar-entry{min-width:0;max-width:100%;margin-inline:auto;font-size:13px}
+.calendar-slot:not(.calendar-stack) .calendar-entry,.calendar-entry-preview{-webkit-text-stroke:.025em currentColor}
 .calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 21px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
 .calendar-stack .calendar-entry{display:flex;width:100%;justify-content:center;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
