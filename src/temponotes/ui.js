@@ -322,6 +322,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   const cell=grid.querySelector(`.calendar-active-day [data-slot="${slot}"]`);
   if(cell){scroller.scrollTop=Math.max(0,cell.offsetTop-6);initialScroll=false;}
  }
+ let dragAcross=false,sourceColumn=null;
  function mountWeek(){
   const headers=document.createDocumentFragment(),body=document.createDocumentFragment();
   labelObserver.disconnect();pendingLabels.clear();
@@ -338,10 +339,16 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    column.setAttribute('aria-label',label);columns.set(day,{column,label});body.append(column);dirty.add(day);
    labelObserver.observe(column);
   }
-  head.replaceChildren(headers);grid.replaceChildren(body);
+  head.replaceChildren(headers);
+  // Keep the browser's drag source and touch capture connected until release.
+  if(sourceColumn){
+   sourceColumn.hidden=true;
+   for(const node of [...grid.children])if(node!==sourceColumn)node.remove();
+   grid.append(body);
+  }else grid.replaceChildren(body);
  }
  function update(prepareHidden=false){
-  if(disposed||(!visible&&!prepareHidden)||drag||touch||resize)return;
+  if(disposed||(!visible&&!prepareHidden)||((drag||touch)&&!dragAcross)||resize)return;
   if(dayView&&Date.now()>=dayView.until)return restoreDays();
   const current=today();
   const month=monthOf(selectedDay);
@@ -368,7 +375,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   $('.app').style.setProperty('--calendar-days',visibleDays||7);
   for(const day of dirty){
    const {column,label}=columns.get(day);
-   if(column.hidden||(oneDay.matches&&day!==selectedDay))continue;
+   if(column===sourceColumn||column.hidden||(oneDay.matches&&day!==selectedDay))continue;
    const fragment=document.createDocumentFragment();
    const saved=slots.get(day),entries=saved?daySlots(saved,dueOn(day),day):null;
    if(entries)displayed.set(day,entries);
@@ -576,9 +583,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(control.dataset.day)chooseDay(control.dataset.day);
   picker.close();dateButton.focus();
  };
- function changeWeek(direction){
+ function changeWeek(direction,whileDragging=false){
   const monthDays=days.filter(day=>monthOf(day)===monthOf(selectedDay));
   const adjacent=shift(direction<0?monthDays[0]:monthDays.at(-1),direction);
+  if(whileDragging){chooseDay(adjacent,false);return;}
   const sameWeekday=shift(selectedDay,7*direction);
   chooseDay(weekOf(adjacent)===weekOf(sameWeekday)&&monthOf(adjacent)===monthOf(sameWeekday)?sameWeekday:adjacent);
  }
@@ -602,6 +610,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(touch||resize){event.preventDefault();return;}
   drag=overlapEntries.get(cell)||entryFor(cell);
   if(!drag)return;
+  drag.source=cell;
   event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',cell.textContent);
  },options);
  const dropPreview=part('calendar-drop-preview');
@@ -610,10 +619,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  // On a phone, keep the half-hour under the finger attached to the same part of the task.
  function touchTarget(state,x,y){
   if(!state.anchor)return {cell:cellAt(x,y),y};
-  const {column,offset,min,max}=state.anchor;
+  const {offset,min,max}=state.anchor;
+  const column=columns.get(selectedDay)?.column,cell=column?.firstElementChild;
+  if(!cell||!column.clientHeight||y<head.getBoundingClientRect().bottom||y>scroller.getBoundingClientRect().bottom)return {cell:null,y};
   const rect=column.getBoundingClientRect(),row=rect.height/SLOTS_PER_DAY;
   const slot=Math.max(min,Math.min(max,Math.round((y-rect.top-offset)/row)));
-  return {cell:state.chip,y:rect.top+(slot+.5)*row};
+  return {cell,y:rect.top+(slot+.5)*row};
  }
  function showTouchTime(state,start,end){
   if(!state.mobile)return;
@@ -641,13 +652,38 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  const edge=44;
  let dragPoint=null,scrollFrame=0,lastScrollFrame=0;
+ let weekArrow=null,weekTimer;
+ function hoverWeekArrow(arrow){
+  if(arrow===weekArrow)return;
+  clearTimeout(weekTimer);weekArrow=arrow;
+  if(!arrow)return;
+  weekTimer=setTimeout(()=>{
+   const source=drag?.source||touch?.chip;
+   if(!source||!dragPoint||disposed||!visible||document.hidden||!arrow.contains(document.elementFromPoint(dragPoint.x,dragPoint.y)))return;
+   dragAcross=true;
+   sourceColumn=source.closest('.calendar-column');
+   if(overlap.open)overlap.close();
+   changeWeek(arrow.matches('.calendar-next')?1:-1,true);
+  },500);
+ }
+ function finishWeekDrag(){
+  if(sourceColumn&&![...columns.values()].some(({column})=>column===sourceColumn))sourceColumn.remove();
+  sourceColumn=null;dragAcross=false;
+ }
  function scrollDrag(now){
   scrollFrame=0;
   const item=drag||touch?.item||resize?.item;
   if(!dragPoint||!item||!visible||document.hidden){lastScrollFrame=0;return;}
   const {x,y}=dragPoint,bounds=scroller.getBoundingClientRect(),top=head.getBoundingClientRect().bottom;
-  const overTrash=!resize&&trash.contains(document.elementFromPoint(x,y));
+  const hit=document.elementFromPoint(x,y);
+  const overTrash=!resize&&trash.contains(hit);
   trash.classList.toggle('calendar-trash-active',overTrash);
+  if(!resize)hoverWeekArrow(hit?.closest('.calendar-prev,.calendar-next')||null);
+  if(weekArrow){
+   lastScrollFrame=0;highlight(null);
+   if(touch?.badge)touch.badge.hidden=true;
+   return;
+  }
   const band=Math.min(edge,Math.max(0,(bounds.bottom-top)/3));
   let scrolling=false;
   if(!overTrash&&band&&x>=bounds.left-edge&&x<=bounds.right+edge){
@@ -674,6 +710,8 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(!scrollFrame)scrollFrame=requestAnimationFrame(scrollDrag);
  }
  function stopDragScroll(){
+  hoverWeekArrow(null);
+  if(!drag&&!touch)finishWeekDrag();
   cancelAnimationFrame(scrollFrame);scrollFrame=lastScrollFrame=0;dragPoint=null;highlight(null);
   trash.classList.remove('calendar-trash-active');
  }
@@ -681,10 +719,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(!drag)return;
   const {clientX:x,clientY:y}=event,cell=cellAt(x,y);
   trackDrag(x,y);
-  if(trash.contains(event.target)||canDrop(drag,cell,y)){event.preventDefault();event.dataTransfer.dropEffect='move';}
+  if(trash.contains(event.target)||event.target.closest('.calendar-prev,.calendar-next')||canDrop(drag,cell,y)){event.preventDefault();event.dataTransfer.dropEffect='move';}
  },options);
  document.addEventListener('dragleave',event=>{
-  if(drag&&!event.relatedTarget&&event.target===document.documentElement)stopDragScroll();
+  if(drag&&!event.relatedTarget)stopDragScroll();
  },options);
  grid.ondrop=event=>{
   if(!drag)return;event.preventDefault();
@@ -744,7 +782,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    const offset=event.clientY-rect.top-item.from.slot*rect.height/SLOTS_PER_DAY;
    const min=item.from.slot-Math.min(...item.members.map(m=>m.start));
    const max=item.from.slot+SLOTS_PER_DAY-Math.max(...item.members.map(m=>m.start+(m.entry.length||1)));
-   touch.anchor={column,offset,min,max};
+   touch.anchor={offset,min,max};
   }
  },options);
  function updateResize(y){
@@ -814,7 +852,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    if(trash.contains(document.elementFromPoint(event.clientX,event.clientY)))void deleteDragged(dragTouch.item);
    else{
     const target=touchTarget(dragTouch,event.clientX,event.clientY);
-    void place(dragTouch.item,target.cell,target.y);
+    if(target.cell)void place(dragTouch.item,target.cell,target.y);
    }
   }
  }
