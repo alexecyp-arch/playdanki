@@ -14,7 +14,6 @@ const dateOf=day=>new Date(day+'T12:00:00');
 const clockLabel=(hour,minute)=>minute===0?String(hour%12||12):(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
 const times=Array.from({length:SLOTS_PER_DAY+1},(_,slot)=>clockLabel(Math.floor(slot/2),slot%2*30));
 const tickLabel=slot=>slot===0?'':times[slot];
-const taskRange=({start,entry})=>times[start]+'-'+times[Math.min(SLOTS_PER_DAY,start+(entry.length||1))];
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -387,7 +386,6 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
     const cell=button('','calendar-slot');cell.dataset.day=day;cell.dataset.slot=slot;
     if(entry){
      cell.classList.add('calendar-filled');cell.classList.toggle('calendar-stack',stack);cell.draggable=true;
-     cell.dataset.range=stack?[...new Set(records.map(taskRange))].join(' · '):taskRange(records[0]);
      cell.style.setProperty('--task-fill',palette[calendarColor(entry.color||task?.color)][1]);
      cell.style.setProperty('--task-length',rows);
      if(rows===1)cell.classList.add('calendar-half-hour');

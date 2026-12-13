@@ -654,11 +654,8 @@ html body #root .task-calendar :is(button.calendar-weather,.calendar-controls bu
 .calendar-slot.calendar-selected{outline:1px solid #a7c7ff;outline-offset:-1px}
 .calendar-drop-preview{position:absolute;inset-inline:2px;top:calc(var(--drop-start) * var(--slot) + 2px);height:calc(var(--drop-length) * var(--slot) - 6px);z-index:3;pointer-events:none;border:1px solid #79dd95;border-radius:4px;background:#79dd952b}
 .calendar-slot.calendar-filled{position:relative;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
-.calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#6da7ff 2px,var(--calendar-block-fill,var(--task-fill)) 2px);box-shadow:inset 0 1px #fff2,inset 0 -1px #0005,0 1px #0004;pointer-events:none}
-.calendar-slot.calendar-filled::after{content:attr(data-range);position:absolute;bottom:1px;inset-inline:5px;text-align:center;font:400 8px/8px Arial,sans-serif;color:#ffffff50;color:color-mix(in srgb,var(--calendar-block-fill,var(--task-fill)) 69%,white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#3277d5 3px,var(--calendar-block-fill,var(--task-fill)) 3px);box-shadow:inset 0 1px #fff2,inset 0 -1px #0005,0 1px #0004;pointer-events:none}
 .calendar-slot.calendar-filled .calendar-entry{position:relative;top:1px;pointer-events:none}
-.calendar-slot.calendar-half-hour .calendar-entry{top:-4px}
-.calendar-half-hour :is(.calendar-entry,.calendar-entry-preview){max-height:calc(var(--slot) - 12px)}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{--calendar-block-fill:#60438a;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
@@ -670,7 +667,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
 .calendar-entry{min-width:0;max-width:100%;margin-inline:auto;font-size:13px}
 .calendar-slot:not(.calendar-stack) .calendar-entry,.calendar-entry-preview{-webkit-text-stroke:.025em currentColor}
-.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 21px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
+.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 8px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
 .calendar-stack .calendar-entry{display:flex;width:100%;justify-content:center;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
 .calendar-entry-plus{flex:none;font-size:18px;font-weight:800!important;line-height:1}
@@ -752,7 +749,6 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
  .calendar-resize[data-edge="top"]::after{top:0}
  .calendar-resize[data-edge="bottom"]::before{bottom:7px}
  .calendar-resize[data-edge="bottom"]::after{bottom:0}
- .calendar-slot.calendar-filled::after{inset-inline:36px}
  .calendar-resize-preview{border-color:#79dd95;background:#79dd952b}
  .calendar-touch-time{position:fixed;top:0;left:0;z-index:300;pointer-events:none;white-space:nowrap;padding:6px 10px;border:1px solid #79dd95;border-radius:6px;background:#101813;color:#adf4bf;font:600 15px/1.2 Arial,sans-serif;font-variant-numeric:tabular-nums}
  .calendar-times:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
