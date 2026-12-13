@@ -37,9 +37,9 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   <dialog class="task-stats" aria-labelledby="task-stats-title">
    <header><h2 id="task-stats-title">Time statistics</h2>
     <button type="button" aria-label="Close time statistics">${closeIcon}</button></header>
-   <p>Daily averages for permanent tasks, including today so far.</p>
+   <p>Daily averages through yesterday. Ranked by time over the last 3 days.</p>
    <p class="stats-status" role="status"></p>
-   <table hidden><thead><tr><th scope="col">Task</th><th scope="col">3 days</th><th scope="col">7 days</th><th scope="col">30 days</th></tr></thead><tbody></tbody></table>
+   <table hidden><thead><tr><th scope="col">Task</th><th scope="col" aria-sort="descending">3 days</th><th scope="col">7 days</th><th scope="col">30 days</th></tr></thead><tbody></tbody></table>
   </dialog>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week"></button>
@@ -116,11 +116,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   table.hidden=true;status.hidden=false;status.textContent='Loading…';
   if(!loadedSchedules)return;
   if(!schedules.length){status.textContent='No permanent tasks yet.';return;}
-  const now=new Date(),date=localDay(now),dates=Array.from({length:30},(_,i)=>shift(date,-i));
+  const date=today(),dates=Array.from({length:30},(_,i)=>shift(date,-1-i));
   try{
    const history=await calendar.recentDays(dates);
    if(disposed||!stats.open||id!==statsRequest)return;
-   const rows=permanentAverages(schedules,dates,history,recurring,now.getHours()*60+now.getMinutes());
+   const rows=permanentAverages(schedules,dates,history,recurring);
    const fragment=document.createDocumentFragment();
    for(const {body,averages} of rows){
     const row=document.createElement('tr'),name=document.createElement('th');
@@ -280,6 +280,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    markedDay=date;
    if(dayView||followToday)chooseDay(date);
    else queueUpdate();
+   if(stats.open)void renderStats();
   }
   if(dayView&&Date.now()>=dayView.until)update();
   const elapsed=now.getSeconds()*1000+now.getMilliseconds();
@@ -296,9 +297,14 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  }
  function recurring(day){
   const weekday=dateOf(day).getDay();
-  return schedules.filter(t=>t.days.includes(weekday)&&localDay(new Date(t.createdAt))<=day&&t.dismissedOn!==day)
-   .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))
-   .map(t=>({id:t.id,body:t.body,eternal:true,origin:day,length:t.durations?.[weekday]||1,startSlot:t.startSlot}));
+  const due=[];
+  for(const task of schedules){
+   if(localDay(new Date(task.createdAt))>day||task.dismissedOn===day)continue;
+   const [length,startSlot]=task.past?.[day]??[task.days.includes(weekday)?task.durations?.[weekday]||1:0,task.startSlot];
+   if(length)due.push({task,length,startSlot});
+  }
+  return due.sort((a,b)=>a.task.createdAt-b.task.createdAt||a.task.id.localeCompare(b.task.id))
+   .map(({task,length,startSlot})=>({id:task.id,body:task.body,eternal:true,origin:day,length,startSlot}));
  }
  const displayed=new Map(),columns=new Map(),headings=new Map(),dirty=new Set(),dueByDay=new Map();
  let initialScroll=true,prepared=visible;

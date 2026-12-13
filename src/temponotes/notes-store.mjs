@@ -25,7 +25,22 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
   check();
   const colorRef=doc(db,'users',uid,'progress','eternal-note-colors');
   const validStartSlot=slot=>Number.isInteger(slot)&&slot>=0&&slot<SLOTS_PER_DAY;
-  const validDuration=(day,slots)=>/^[0-6]$/.test(day)&&Number.isInteger(slots)&&slots>=1&&slots<=SLOTS_PER_DAY;
+  const validLength=slots=>Number.isInteger(slots)&&slots>=1&&slots<=SLOTS_PER_DAY;
+  const validDuration=(day,slots)=>/^[0-6]$/.test(day)&&validLength(slots);
+  // Keep the defaults in effect when each day closed. Per-day calendar
+  // edits and deletions still take precedence. No midnight writes required.
+  function pastTimings(task,old,now){
+    const date=new Date(now),created=localDay(new Date(task.createdAt)),past={};
+    date.setHours(12,0,0,0);
+    for(let i=0;i<30;i++){
+      date.setDate(date.getDate()-1);
+      const key=localDay(date),day=date.getDay();
+      if(key<created)break;
+      const length=task.days.includes(day)?old.durations?.[day]||1:0;
+      past[key]=old.past?.[key]??[length,old.startSlot??null];
+    }
+    return past;
+  }
   const readColors=s=>{try{
    const v=JSON.parse(s.data().value);
    return Object.fromEntries(Object.entries(v).filter(([id])=>validId(id)).flatMap(([id,value])=>{
@@ -33,7 +48,10 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
     if(!value||typeof value!=='object')return [];
     const color=Object.hasOwn(noteColors,value.color)?value.color:'brown';
     const durations=Object.fromEntries(Object.entries(value.durations||{}).filter(([day,slots])=>validDuration(day,slots)));
-    return [[id,{color,durations,startSlot:validStartSlot(value.startSlot)?value.startSlot:null}]];
+    const past=Object.fromEntries(Object.entries(value.past||{}).filter(([key,pair])=>
+     /^\d{4}-\d{2}-\d{2}$/.test(key)&&Array.isArray(pair)&&pair.length===2&&
+     (pair[0]===0||validLength(pair[0]))&&(pair[1]===null||validStartSlot(pair[1]))));
+    return [[id,{color,durations,startSlot:validStartSlot(value.startSlot)?value.startSlot:null,past}]];
    }));
   }catch{return {};}};
   let colorsReady;
@@ -150,17 +168,19 @@ export async function createNotesStore({auth,db,sdk,uid,now=Date.now,signal,cale
           check();const r=permanent(id),s=await tx.get(r),colorState=await tx.get(colorRef);check();
           if(method==='POST'&&s.exists())return {task:{id,...s.data()}};
           if(method==='PATCH'&&!s.exists())throw Error('This task was removed.');
-          if(s.exists()&&s.data().days.join(',')!==[...days].sort().join(',')){
+          const changedDays=s.exists()&&s.data().days.join(',')!==[...days].sort().join(',');
+          if(changedDays){
             const history=await tx.get(historyRef);check();
             saveHistory(tx,history,id,completionHistory(s.data(),readHistory(history)[id],t,false));
           }
           const value=s.exists()?{...s.data(),body:body.trim(),days:[...days].sort()}:{body:body.trim(),days:[...days].sort(),createdAt:time(),dismissedOn:''};
           tx.set(r,value);
           let setting;
-          if(color!==undefined||durations!==undefined||startSlot!==undefined){
+          if(changedDays||color!==undefined||durations!==undefined||startSlot!==undefined){
             const nextColors=readColors(colorState),old=settingFor(nextColors,id);
             setting={color:color??old.color??'brown',durations:durations??old.durations??{},startSlot:startSlot===undefined?old.startSlot??null:startSlot};
             if(setting.startSlot!==null&&days.some(day=>setting.startSlot+(setting.durations[day]||1)>SLOTS_PER_DAY))throw Error('The task must end by midnight.');
+            if(s.exists())setting.past=pastTimings(s.data(),old,t);
             nextColors[id]=setting;
             tx.set(colorRef,{value:JSON.stringify(nextColors),version:1,revision:(colorState.exists()?colorState.data().revision:0)+1,updatedAt:serverTimestamp()});
           }

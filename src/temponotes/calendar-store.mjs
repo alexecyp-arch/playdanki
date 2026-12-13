@@ -36,20 +36,17 @@ export function daySlots(stored,due,day){
  return slots;
 }
 
-// The dates are newest first. Count only elapsed calendar minutes, once per
-// permanent task per slot, even when two occurrences of that task overlap.
-export function permanentAverages(schedules,dates,history,recurring,minutesToday){
+// Finished local days, newest first. The same task can occupy a slot only once.
+export function permanentAverages(schedules,dates,history,recurring){
  const totals=new Map(schedules.map(task=>[task.id,{body:task.body,minutes:0,averages:[]}]));
  for(const [index,day] of dates.entries()){
   const slots=daySlots(history.get(day),recurring(day),day);
-  for(const [slot,records] of Object.entries(slots)){
-   const minutes=index===0?Math.min(30,minutesToday-Number(slot)*30):30;
-   if(minutes<=0)continue;
+  for(const records of Object.values(slots)){
    const counted=new Set();
    for(const {entry} of records){
     if(!entry.eternal||counted.has(entry.id)||!totals.has(entry.id))continue;
     counted.add(entry.id);
-    totals.get(entry.id).minutes+=minutes;
+    totals.get(entry.id).minutes+=30;
    }
   }
   const days=index+1;
@@ -57,7 +54,8 @@ export function permanentAverages(schedules,dates,history,recurring,minutesToday
    for(const row of totals.values())row.averages.push(Math.round(row.minutes/days));
   }
  }
- return [...totals.values()];
+ // All three-day totals are multiples of 30, so these averages are exact.
+ return [...totals.values()].sort((a,b)=>b.averages[0]-a.averages[0]);
 }
 
 function setEntries(slots,slot,entries){
