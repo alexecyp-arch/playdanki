@@ -173,7 +173,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  pastToggle.setAttribute('aria-pressed',String(hidePast));
  pastToggle.title='Hide earlier days in the current week';
  const dayToggle=button('DAY','calendar-day-toggle');
- const dayKey='danki:calendar-day-view',dayDuration=12*60*60*1000;
+ const dayKey='danki:calendar-day-view',dayDuration=48*60*60*1000;
  let dayView=null,dayTimer;
  try{
   const saved=JSON.parse(sessionStorage.getItem(dayKey));
