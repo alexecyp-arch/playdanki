@@ -3,7 +3,7 @@ import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,sig
 import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
 import {createWeightStore} from './store.mjs';
 import {clearChart,drawCalories,drawBmi} from './chart.mjs';
-import {calorieDay,calorieChartData,createCalorieStore} from './calories.mjs';
+import {calorieDay,calorieLastDay,calorieChartData,createCalorieStore} from './calories.mjs';
 import {bodyMassIndex,estimateBodyFat,kilograms,weight,forecastTargetTime,formatForecastDate} from './model.mjs';
 const $=id=>document.getElementById(id),app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=getAuth(app),db=sdk.getFirestore(app);
 let pendingChart=0,chartSize='',chartDay='';
@@ -91,7 +91,8 @@ function render(){
  chartSize=currentChartSize();chartDay=new Date().toDateString();
  const today=calorieDay();
  if(!dateField.value||dateField.value===lastToday)dateField.value=today;
- lastToday=dateField.max=today;
+ lastToday=today;
+ dateField.max=calorieLastDay();
  showCalories();
  drawCalories($('chart'),calorieChartData(days),{selectedId:dateField.value,onSelect:selectDay});
  if(!$('bmi-panel').hidden)drawBmi($('bmi-chart'),entries,heightM);
