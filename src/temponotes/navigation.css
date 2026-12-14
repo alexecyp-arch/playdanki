@@ -563,9 +563,9 @@ html body .day-timer-add{display:block;width:32px;height:26px;margin-left:calc(v
 @media(min-width:1250px){.day-timer-rack{max-width:calc((100vw - 1000px)/2 - 16px)}.day-timer-list{flex-direction:column;max-height:calc(100dvh - 65px);overflow-y:auto}html body .day-timer-rack .day-timer-face{touch-action:pan-y}}
 @media(max-width:900px){.day-timer-rack{--face:82px;left:8px;top:max(6px,env(safe-area-inset-top));max-width:calc(100vw - 130px)}html body .day-timer-face{font-size:10px}}
 
-/* One faint wood surface behind the grid, with an opaque sticky header. */
+/* Keep the room still behind the scrolling grid and the date header opaque. */
 html.task-calendar-page{--danki-bg:#080809}
-html.task-calendar-page:root body{background-color:#080809!important;background-image:none!important}
+html.task-calendar-page:root body{background:#050403 url("./calendar-room.webp") 42% center/cover no-repeat!important}
 .task-calendar-page #day-animal-track{display:none}
 .task-calendar-page #notes-navigation{--utility-menu-inset:8px;--plan-link-size:var(--utility-button-height);grid-template-columns:repeat(2,var(--utility-button-width)) var(--utility-button-height) max-content;width:auto}
 .task-calendar-page #notes-navigation:has(.task-stats-toggle){grid-template-columns:repeat(2,var(--utility-button-width)) repeat(2,var(--utility-button-height)) max-content}
@@ -591,7 +591,7 @@ html.task-calendar-page:root body{background-color:#080809!important;background-
 .task-calendar-page #notes-navigation #locked-toggle{height:var(--utility-button-height);font:700 var(--utility-menu-font)/1.2 Arial,sans-serif;letter-spacing:0;text-align:center;white-space:nowrap}
 .task-calendar-page #locked-panel,.task-calendar-page .auth-gate{background:#080809}
 .task-calendar-page #notes-navigation a{position:static;transform:none}
-#root .task-calendar{--calendar-wood:linear-gradient(#090807e0,#090807e0),#090807 var(--danki-wood-grain,none) 0 0/720px 120px repeat;height:100%;min-height:0;background:var(--calendar-wood)}
+#root .task-calendar{height:100%;min-height:0;background:transparent}
 .task-calendar .app{--calendar-day-gap:14px;--calendar-time-width:56px;--calendar-row-line:#fff;--calendar-control-size:30px;--calendar-arrow:path("M3 .5Q.5-.5 .5 2.2V13.8Q.5 16.5 3 15.5L10.3 9.2Q11.7 8 10.3 6.8Z");position:relative;width:100%;padding:0 8px;background:none;color:#eee}
 html body #root .task-calendar :is(button,input,select,textarea){
  --danki-button:#1b1c20;--danki-button-hover:#292b30;--danki-button-down:#131417;
@@ -620,7 +620,7 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-picker-grid .calendar-picker-day[aria-pressed="true"]{border-color:#8ce5a4;background:#292b30}
 .calendar-dates,.calendar-grid{display:grid;grid-template-columns:var(--calendar-time-width) repeat(var(--calendar-days,7),minmax(0,1fr));gap:3px}
 .calendar-day[hidden],.calendar-column[hidden]{display:none!important}
-.calendar-dates{position:sticky;top:0;z-index:2;padding:0;background:var(--calendar-wood)}
+.calendar-dates{position:sticky;top:0;z-index:2;padding:0;background:#050403}
 .calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:8px 0;container-type:inline-size;font:inherit;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;border:1px solid #362217;border-radius:6px;--calendar-button-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
 .calendar-dates .calendar-day span{text-shadow:0 -1px 1px #0f0503,0 1px #eac4a075}
 .calendar-weekday{text-transform:uppercase;letter-spacing:.04em;color:#ead6bc;max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
