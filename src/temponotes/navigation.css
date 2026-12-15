@@ -118,7 +118,15 @@
 .locked-tabs-column,.locked-editor{display:flex;flex-direction:column;min-width:0;min-height:0}
 .locked-tabs-column{gap:7px}
 .locked-tabs{display:flex;flex-direction:column;gap:5px;flex:1;scrollbar-width:thin}
-#locked-panel .locked-tabs button{min-width:0;width:100%;font-size:11px;flex-shrink:0;text-align:left;overflow-wrap:anywhere}.locked-tabs [aria-selected=true]{border-color:#b58aff!important;background:#494052!important}
+#locked-panel .locked-tabs button{min-width:0;width:100%;font-size:11px;flex-shrink:0;text-align:left;overflow-wrap:anywhere}
+.locked-area{--locked-gold:#e5b95f;--locked-light:#ffe7a3}
+#notes-navigation #locked-panel .locked-tabs button[aria-selected=true]{
+ --danki-button-selected:#523417;--danki-button:var(--danki-button-selected);
+ border-color:var(--locked-gold)!important;color:var(--locked-light);
+ box-shadow:inset 3px 0 var(--locked-gold),inset 0 1px #fff3bd5c,inset 0 -2px #1c0c06aa,0 1px 3px #0009
+}
+.locked-area :is(input,textarea,button):focus-visible{outline:2px solid var(--locked-gold);outline-offset:1px}
+#locked-panel .locked-tabs button:focus-visible{outline-offset:-3px}
 #locked-panel .locked-add{width:32px;height:30px;font-size:20px;line-height:16px;padding:0;flex-shrink:0}
 #locked-text{display:block;resize:vertical;width:100%;height:320px;min-height:180px;max-height:55dvh;padding:12px;background:#141519;border:1px solid #606169;color:#fff;font:700 14px/1.6 Arial,Helvetica,sans-serif;letter-spacing:0;overflow:auto}
 #locked-panel .locked-password-toggle{margin-top:10px}.composer #locked-panel .locked-change-form{margin-top:10px}
@@ -277,7 +285,7 @@
 .locked-tabs{min-width:0;overflow-x:hidden;overflow-y:auto;padding:2px 6px 5px 0;overscroll-behavior-y:contain;touch-action:pan-y}
 #locked-panel .locked-tabs button{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #locked-panel .locked-tabs .locked-tab-dragging{opacity:.55;cursor:grabbing}
-#locked-panel .locked-tabs .locked-tab-target{outline:2px solid #b58aff;outline-offset:-2px}
+#notes-navigation #locked-panel .locked-tabs .locked-tab-target{outline:2px solid var(--locked-light);outline-offset:-2px;box-shadow:inset 0 0 10px #e5b95f66}
 
 /* Keep the clock and local calendar readable without crowding phone controls. */
 .brand{flex-wrap:wrap}.brand .current-time,.brand .current-calendar{font-size:14px;font-weight:700!important;letter-spacing:0;line-height:1.4}.notes-only .header{height:auto;min-height:92px;padding-right:200px}.current-time{white-space:nowrap}
@@ -563,33 +571,28 @@ html body .day-timer-add{display:block;width:32px;height:26px;margin-left:calc(v
 @media(min-width:1250px){.day-timer-rack{max-width:calc((100vw - 1000px)/2 - 16px)}.day-timer-list{flex-direction:column;max-height:calc(100dvh - 65px);overflow-y:auto}html body .day-timer-rack .day-timer-face{touch-action:pan-y}}
 @media(max-width:900px){.day-timer-rack{--face:82px;left:8px;top:max(6px,env(safe-area-inset-top));max-width:calc(100vw - 130px)}html body .day-timer-face{font-size:10px}}
 
-/* Keep the room still behind the scrolling grid and the date header opaque. */
-html.task-calendar-page{--danki-bg:#080809}
-html.task-calendar-page:root body{background:#050403 url("./calendar-room.webp") 42% center/cover no-repeat!important}
+/* Use the same near-black shade behind the grid and the sticky header. */
+html.task-calendar-page{--calendar-bg:#09080d;--danki-bg:var(--calendar-bg)}
+html.task-calendar-page:root body{background:var(--calendar-bg)!important}
 .task-calendar-page #day-animal-track{display:none}
 .task-calendar-page #notes-navigation{--utility-menu-inset:8px;--plan-link-size:var(--utility-button-height);grid-template-columns:repeat(2,var(--utility-button-width)) var(--utility-button-height) max-content;width:auto}
-.task-calendar-page #notes-navigation:has(.task-stats-toggle){grid-template-columns:repeat(2,var(--utility-button-width)) repeat(2,var(--utility-button-height)) max-content}
-.task-calendar-page .task-stats-toggle{display:grid;place-items:center;width:var(--utility-button-height);height:var(--utility-button-height);padding:0;border:2px solid #362217;cursor:pointer;box-shadow:inset 0 1px #f5cb9766,inset 0 -2px #1c0907,0 3px #2a100d,0 5px 5px #0008}
-.task-stats-toggle svg{width:var(--utility-symbol-size);height:var(--utility-symbol-size);color:#f3d09b}
-.task-stats{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0 max(12px,calc((100vw - 850px)/2)) 24px;border:0;background:#080809;color:#eee;font:14px/1.45 Arial,sans-serif;overflow:auto;overscroll-behavior:contain}
-.task-stats header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:18px 0 5px;background:#080809}
-.task-stats h2{margin:0;font-size:21px}
-.task-stats header button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #414348;border-radius:4px;padding:0;cursor:pointer}
-.task-stats header svg{width:18px;height:18px}
-.task-stats p{margin:0 0 20px;color:#b9bbc2}
-.task-stats table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.task-stats :is(th,td){padding:12px 0;border-bottom:1px solid #33353b;text-align:right}
-.task-stats thead{color:#edce9f}
-.task-stats th:first-child{width:40%;text-align:left;overflow-wrap:anywhere;padding-right:6px}
-.task-stats td{white-space:nowrap}
-@media(max-width:480px){
- .task-stats{font-size:clamp(11px,3.3vw,14px)}
- .task-stats th:first-child{width:34%}
-}
+.task-calendar-page #notes-navigation:has(.temporary-note-toggle){grid-template-columns:repeat(2,var(--utility-button-width)) repeat(2,var(--utility-button-height)) max-content}
+.task-calendar-page .temporary-note-toggle{display:grid;place-items:center;width:var(--utility-button-height);height:var(--utility-button-height);padding:0;border:2px solid #362217;cursor:pointer;box-shadow:inset 0 1px #f5cb9766,inset 0 -2px #1c0907,0 3px #2a100d,0 5px 5px #0008}
+.temporary-note-toggle svg{width:var(--utility-symbol-size);height:var(--utility-symbol-size);color:#f3d09b}
+.temporary-note{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0 max(12px,calc((100vw - 850px)/2)) 24px;border:0;background:#080809;color:#eee;font:14px/1.45 Arial,sans-serif;overflow:auto;overscroll-behavior:contain}
+.temporary-note header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:18px 0 5px;background:#080809}
+.temporary-note h2{margin:0;font-size:21px}
+.temporary-note header button{display:grid;place-items:center;width:36px;height:36px;border:1px solid #414348;border-radius:4px;padding:0;cursor:pointer}
+.temporary-note header svg{width:18px;height:18px}
+.temporary-note p{margin:0 0 20px;color:#b9bbc2}
+.temporary-note[open]{display:flex;flex-direction:column;box-sizing:border-box}
+.temporary-note [role=status]{color:#e5b95f}
+#root .task-calendar .temporary-note textarea{box-sizing:border-box;flex:1;min-height:0;max-height:none;width:100%;margin:0;padding:16px;resize:none;background:#100f14;color:#f5f2eb;border:1px solid #554832;border-radius:6px;outline:none;font:400 17px/1.5 Arial,sans-serif!important;letter-spacing:normal;text-transform:none}
+#root .task-calendar .temporary-note textarea:focus{border-color:#e5b95f}
 .task-calendar-page #notes-navigation .plan-link{grid-area:auto}
 .task-calendar-page #notes-navigation:has(#locked-panel:not([hidden])){z-index:100}
 .task-calendar-page #notes-navigation #locked-toggle{height:var(--utility-button-height);font:700 var(--utility-menu-font)/1.2 Arial,sans-serif;letter-spacing:0;text-align:center;white-space:nowrap}
-.task-calendar-page #locked-panel,.task-calendar-page .auth-gate{background:#080809}
+.task-calendar-page #locked-panel,.task-calendar-page .auth-gate{background:var(--calendar-bg)}
 .task-calendar-page #notes-navigation a{position:static;transform:none}
 #root .task-calendar{height:100%;min-height:0;background:transparent}
 .task-calendar .app{--calendar-day-gap:14px;--calendar-time-width:56px;--calendar-row-line:#fff;--calendar-control-size:30px;--calendar-arrow:path("M3 .5Q.5-.5 .5 2.2V13.8Q.5 16.5 3 15.5L10.3 9.2Q11.7 8 10.3 6.8Z");position:relative;width:100%;padding:0 8px;background:none;color:#eee}
@@ -620,7 +623,7 @@ html body #root .task-calendar .calendar-controls button:active{--calendar-butto
 .calendar-picker-grid .calendar-picker-day[aria-pressed="true"]{border-color:#8ce5a4;background:#292b30}
 .calendar-dates,.calendar-grid{display:grid;grid-template-columns:var(--calendar-time-width) repeat(var(--calendar-days,7),minmax(0,1fr));gap:3px}
 .calendar-day[hidden],.calendar-column[hidden]{display:none!important}
-.calendar-dates{position:sticky;top:0;z-index:2;padding:0;background:#050403}
+.calendar-dates{position:sticky;top:0;z-index:2;padding:0;background:var(--calendar-bg)}
 .calendar-dates .calendar-day{display:grid;place-items:center;gap:3px;padding:8px 0;container-type:inline-size;font:inherit;background:#41251b var(--danki-wood-grain,none) center/100% 100% no-repeat;color:#fff4df;border:1px solid #362217;border-radius:6px;--calendar-button-shadow:inset 0 1px #eac4a075,inset 0 -2px #1a0909,0 3px #24100a,0 5px 8px #0008}
 .calendar-dates .calendar-day span{text-shadow:0 -1px 1px #0f0503,0 1px #eac4a075}
 .calendar-weekday{text-transform:uppercase;letter-spacing:.04em;color:#ead6bc;max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:clamp(7px,13cqi,11px)}
@@ -653,9 +656,11 @@ html body #root .task-calendar :is(button.calendar-weather,.calendar-controls bu
 .calendar-slot:not(:disabled,.calendar-filled):hover,.calendar-slot.calendar-selected{background:#2c3039}
 .calendar-slot.calendar-selected{outline:1px solid #a7c7ff;outline-offset:-1px}
 .calendar-drop-preview{position:absolute;inset-inline:2px;top:calc(var(--drop-start) * var(--slot) + 2px);height:calc(var(--drop-length) * var(--slot) - 6px);z-index:3;pointer-events:none;border:1px solid #79dd95;border-radius:4px;background:#79dd952b}
-.calendar-slot.calendar-filled{position:relative;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
+.calendar-slot.calendar-filled{position:relative;flex-direction:column;justify-content:center;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:5px;height:calc(var(--slot) * var(--task-length));cursor:grab;touch-action:none}
 .calendar-slot.calendar-filled::before{content:"";position:absolute;inset:1px 1px 0;border-radius:4px;background:linear-gradient(to right,#3277d5 3px,var(--calendar-block-fill,var(--task-fill)) 3px);box-shadow:inset 0 1px #fff2,inset 0 -1px #0005,0 1px #0004;pointer-events:none}
-.calendar-slot.calendar-filled .calendar-entry{position:relative;top:1px;pointer-events:none}
+.calendar-slot.calendar-filled .calendar-entry{position:relative;flex:none;pointer-events:none}
+#root .task-calendar .calendar-range{position:relative;flex:none;pointer-events:none;color:#ffffffda;font:400 9px/10px Arial,sans-serif!important;letter-spacing:0;text-shadow:none;white-space:nowrap}
+#root .task-calendar .calendar-half-hour .calendar-range{font-size:8px!important;line-height:9px!important}
 .calendar-slot.calendar-filled:hover{outline:1px solid #ffffff55;outline-offset:-1px}
 .calendar-slot.calendar-stack{--calendar-block-fill:#60438a;cursor:grab;touch-action:none}
 .calendar-overlap ul{display:grid;gap:6px;max-height:55dvh;overflow:auto;margin:0 0 12px;padding:0;list-style:none}
@@ -667,7 +672,7 @@ dialog .calendar-popup-close{position:absolute;top:6px;right:6px;display:grid;pl
 .calendar-slot:focus-visible{position:relative;z-index:1;outline-offset:-2px}
 .calendar-entry{min-width:0;max-width:100%;margin-inline:auto;font-size:13px}
 .calendar-slot:not(.calendar-stack) .calendar-entry,.calendar-entry-preview{-webkit-text-stroke:.025em currentColor}
-.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 8px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
+.calendar-entry,.calendar-entry-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--entry-lines,none);max-height:calc(var(--slot) * var(--task-length) - 17px);overflow:hidden;overflow-wrap:anywhere;white-space:pre-line;line-height:1}
 .calendar-stack .calendar-entry{display:flex;width:100%;justify-content:center;align-items:center;gap:3px}
 .calendar-entry-preview{min-width:0;max-width:calc((100% - (var(--stack-size) - 1)*16px)/var(--stack-size));overflow:hidden;text-overflow:ellipsis}
 .calendar-entry-plus{flex:none;font-size:18px;font-weight:800!important;line-height:1}

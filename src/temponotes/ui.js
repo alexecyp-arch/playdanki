@@ -1,7 +1,7 @@
 import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
 import {mountLocked} from './locked-ui.js';
-import {daySlots,permanentAverages,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
+import {daySlots,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
 import {confirmDelete} from './confirm-delete.js';
 
 const shift=(day,by)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+by);return localDay(d);};
@@ -13,7 +13,7 @@ const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const clockLabel=(hour,minute)=>minute===0?String(hour%12||12):(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
 const times=Array.from({length:SLOTS_PER_DAY+1},(_,slot)=>clockLabel(Math.floor(slot/2),slot%2*30));
-const tickLabel=slot=>slot===0?'':times[slot];
+const tickLabel=slot=>slot%2||slot===0?'':times[slot];
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -28,17 +28,87 @@ const button=(label,cls)=>Object.assign(document.createElement('button'),{type:'
 const part=(cls,tag='div')=>Object.assign(document.createElement(tag),{className:cls});
 const closeIcon='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 
+function mountTemporaryNote(dialog,calendar,options){
+ const {signal}=options,field=dialog.querySelector('textarea'),status=dialog.querySelector('[role=status]');
+ const toggle=button('','temporary-note-toggle');
+ toggle.title='Temporary note';
+ toggle.setAttribute('aria-label',toggle.title);
+ toggle.setAttribute('aria-haspopup','dialog');
+ toggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 3h14a1 1 0 0 1 1 1v11l-6 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 21v-6h6M8 8h8M8 12h5"/></svg>';
+ document.querySelector('#notes-navigation .plan-link')?.before(toggle);
+ let day=today(),dirty=false,saving=false,saveTimer,midnightTimer,expired;
+ function purge(oldDay){
+  if(expired===oldDay)return;
+  expired=oldDay;
+  calendar.saveTemporary(oldDay,'').then(()=>{if(expired===oldDay)expired=null;},()=>{
+   if(!signal.aborted)status.textContent='Could not clear the old note. Will retry when online.';
+  });
+ }
+ function checkDay(){
+  const now=new Date(),date=localDay(now);
+  if(day!==date){
+   const old=day;day=date;dirty=false;clearTimeout(saveTimer);
+   field.value='';status.textContent='';purge(old);
+  }
+  clearTimeout(midnightTimer);
+  const midnight=new Date(now);midnight.setHours(24,0,0,0);
+  midnightTimer=setTimeout(checkDay,midnight-now+10);
+ }
+ async function flush(){
+  if(signal.aborted||saving||!dirty)return;
+  checkDay();if(!dirty)return;
+  const writing=day;
+  saving=true;dirty=false;
+  try{
+   await calendar.saveTemporary(writing,field.value);
+   if(writing===day&&!dirty)status.textContent='';
+  }catch{
+   if(writing===day){
+    dirty=true;status.textContent='Not saved. Retrying…';
+    clearTimeout(saveTimer);saveTimer=setTimeout(flush,5000);
+    return;
+   }
+  }finally{saving=false;}
+  if(dirty)void flush();
+ }
+ checkDay();
+ const stop=calendar.watchTemporary(note=>{
+  checkDay();
+  if(note?.day<day)purge(note.day);
+  if(dirty||saving)return;
+  field.disabled=false;
+  const text=note?.day===day?note.text:'';
+  if(field.value!==text)field.value=text;
+ },()=>{status.textContent='Could not load the note. Reload to try again.';});
+ toggle.onclick=()=>{checkDay();dialog.showModal();field.focus();};
+ dialog.querySelector('button').onclick=()=>dialog.close();
+ dialog.onclose=flush;
+ field.onbeforeinput=checkDay;
+ field.oninput=()=>{
+  dirty=true;status.textContent='Saving…';
+  clearTimeout(saveTimer);saveTimer=setTimeout(flush,250);
+ };
+ window.addEventListener('focus',checkDay,options);
+ window.addEventListener('online',()=>{
+  if(expired){const old=expired;expired=null;purge(old);}
+  void flush();
+ },options);
+ document.addEventListener('visibilitychange',()=>{checkDay();if(document.hidden)void flush();},options);
+ signal.addEventListener('abort',()=>{
+  clearTimeout(saveTimer);clearTimeout(midnightTimer);stop();field.value='';toggle.remove();
+ },{once:true});
+}
+
 export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
   <h1 class="sr-only">IMEROLOGIO</h1>
   <div class="note-tools"></div>
-  <dialog class="task-stats" aria-labelledby="task-stats-title">
-   <header><h2 id="task-stats-title">Time statistics</h2>
-    <button type="button" aria-label="Close time statistics">${closeIcon}</button></header>
-   <p>Daily averages through yesterday. Ranked by time over the last 3 days.</p>
-   <p class="stats-status" role="status"></p>
-   <table hidden><thead><tr><th scope="col">Task</th><th scope="col" aria-sort="descending">3 days</th><th scope="col">7 days</th><th scope="col">30 days</th></tr></thead><tbody></tbody></table>
+  <dialog class="temporary-note" aria-labelledby="temporary-note-title">
+   <header><h2 id="temporary-note-title">Temporary note</h2>
+    <button type="button" aria-label="Close temporary note">${closeIcon}</button></header>
+   <p>Clears at midnight. <span role="status"></span></p>
+   <textarea aria-labelledby="temporary-note-title" maxlength="100000" autocomplete="off" disabled></textarea>
   </dialog>
   <div class="calendar-controls">
    <button type="button" class="calendar-prev" aria-label="Previous week"></button>
@@ -96,43 +166,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
  const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
- const stats=$('.task-stats'),statsButton=button('','task-stats-toggle');
- statsButton.title='Time statistics';
- statsButton.setAttribute('aria-label','Time statistics');
- statsButton.setAttribute('aria-haspopup','dialog');
- statsButton.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="17" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></svg>';
- document.querySelector('#notes-navigation .plan-link')?.before(statsButton);
- controller.signal.addEventListener('abort',()=>statsButton.remove(),{once:true});
- stats.querySelector('button').onclick=()=>stats.close();
- statsButton.onclick=()=>{stats.showModal();renderStats();};
- let statsRequest=0;
- function averageLabel(minutes){
-  const h=Math.floor(minutes/60),m=minutes%60;
-  return h?(h+'h'+(m?' '+m+'m':'')):m+'m';
- }
- async function renderStats(){
-  const id=++statsRequest,status=stats.querySelector('.stats-status'),table=stats.querySelector('table');
-  table.hidden=true;status.hidden=false;status.textContent='Loading…';
-  if(!loadedSchedules)return;
-  if(!schedules.length){status.textContent='No permanent tasks yet.';return;}
-  const date=today(),dates=Array.from({length:30},(_,i)=>shift(date,-1-i));
-  try{
-   const history=await calendar.recentDays(dates);
-   if(disposed||!stats.open||id!==statsRequest)return;
-   const rows=permanentAverages(schedules,dates,history,recurring);
-   const fragment=document.createDocumentFragment();
-   for(const {body,averages} of rows){
-    const row=document.createElement('tr'),name=document.createElement('th');
-    name.scope='row';name.textContent=body;row.append(name);
-    for(const minutes of averages)row.insertCell().textContent=averageLabel(minutes);
-    fragment.append(row);
-   }
-   table.tBodies[0].replaceChildren(fragment);
-   status.hidden=true;table.hidden=false;
-  }catch{
-   if(!disposed&&id===statsRequest)status.textContent='Could not load time statistics. Reopen to try again.';
-  }
- }
+ mountTemporaryNote($('.temporary-note'),calendar,options);
  const pendingLabels=new Set();
  function fitLabels(){
   if(!pendingLabels.size||labelFrame||!visible||disposed)return;
@@ -252,7 +286,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   initialScroll=false;
   if(day!==selectedDay)chooseDay(day,false);
   markCurrentTime();
-  const tick=hours.children[markedSlot];
+  const tick=hours.children[markedSlot+(new Date().getMinutes()>=30?1:0)];
   if(tick){
    const top=tick.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop-head.offsetHeight-12;
    scroller.scrollTo({top,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
@@ -263,7 +297,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function markCurrentTime(){
   clearTimeout(clockTimer);
   if(disposed||!visible||document.hidden)return;
-  const now=new Date(),date=localDay(now),slot=now.getHours()*2+Math.floor(now.getMinutes()/30);
+  const now=new Date(),date=localDay(now),slot=now.getHours()*2;
   if(markedSlot!==slot){
    if(markedSlot>=0){
     hours.children[markedSlot].classList.remove('calendar-current-tick');
@@ -273,13 +307,12 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
    markedSlot=slot;
    if(document.readyState==='complete')scheduleWeather();
   }
-  hours.children[slot].firstElementChild.textContent=clockLabel(now.getHours(),now.getMinutes());
+  hours.children[slot].firstElementChild.textContent=times[slot];
   if(markedDay!==date){
    const followToday=selectedDay===markedDay&&!editor.open&&!dialog.open&&!overlap.open&&!picker.open&&!drag&&!touch&&!resize;
    markedDay=date;
    if(dayView||followToday)chooseDay(date);
    else queueUpdate();
-   if(stats.open)void renderStats();
   }
   if(dayView&&Date.now()>=dayView.until)update();
   const elapsed=now.getSeconds()*1000+now.getMilliseconds();
@@ -408,7 +441,10 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
        const preview=part('calendar-entry-preview','span');preview.textContent=value;title.append(preview);
       });
      }else title.textContent=text;
-     cell.append(title);
+     const range=part('calendar-range','small');
+     const start=stack?slot:records[0].start,end=stack?slot+rows:start+(entry.length||1);
+     range.textContent=times[start]+' – '+times[end];
+     cell.append(title,range);
     }
     fragment.append(cell);slot+=rows;
    }
@@ -448,7 +484,6 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  function setSchedules(next){
   if(disposed||(loadedSchedules&&JSON.stringify(schedules)===JSON.stringify(next)))return;
   loadedSchedules=true;schedules=next;dueByDay.clear();days.forEach(day=>dirty.add(day));eternal.render();queueUpdate();
-  if(stats.open)void renderStats();
  }
  async function refresh(){
   if(syncing||disposed)return;syncing=true;
