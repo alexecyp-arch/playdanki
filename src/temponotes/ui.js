@@ -13,7 +13,7 @@ const monthLabel=new Intl.DateTimeFormat('en-GB',{month:'long'});
 const dateOf=day=>new Date(day+'T12:00:00');
 const clockLabel=(hour,minute)=>minute===0?String(hour%12||12):(hour===0?'00':hour%12||12)+':'+String(minute).padStart(2,'0');
 const times=Array.from({length:SLOTS_PER_DAY+1},(_,slot)=>clockLabel(Math.floor(slot/2),slot%2*30));
-const tickLabel=slot=>slot%2||slot===0?'':times[slot];
+const tickLabel=slot=>slot===0?'0':times[slot];
 const dateTime=(day,slot)=>dateLabel.format(dateOf(day))+' · '+hourLabel(slot);
 const today=()=>localDay(new Date());
 const palette={
@@ -249,7 +249,7 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  hours.setAttribute('aria-hidden','true');
  for(let slot=0;slot<=SLOTS_PER_DAY;slot++){
   const tick=part('calendar-tick');
-  if(slot<SLOTS_PER_DAY){
+  if(slot%2===0){
    const label=document.createElement('span');
    label.textContent=tickLabel(slot);tick.append(label);
   }
@@ -301,13 +301,11 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
   if(markedSlot!==slot){
    if(markedSlot>=0){
     hours.children[markedSlot].classList.remove('calendar-current-tick');
-    hours.children[markedSlot].firstElementChild.textContent=tickLabel(markedSlot);
    }
    hours.children[slot].classList.add('calendar-current-tick');
    markedSlot=slot;
    if(document.readyState==='complete')scheduleWeather();
   }
-  hours.children[slot].firstElementChild.textContent=times[slot];
   if(markedDay!==date){
    const followToday=selectedDay===markedDay&&!editor.open&&!dialog.open&&!overlap.open&&!picker.open&&!drag&&!touch&&!resize;
    markedDay=date;
