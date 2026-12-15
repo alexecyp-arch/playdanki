@@ -77,7 +77,7 @@ html body .utility-menu{
  --plan-link-size:var(--utility-icon-size);
 }
 html body .utility-menu[hidden]{display:none}
-html body .utility-menu > a{
+html body .utility-menu > a,html body .utility-menu > #home-locked{
  position:static;display:grid;place-items:center;box-sizing:border-box;
  width:var(--utility-button-width);height:var(--utility-button-height);min-height:0;
  margin:0;padding:0;border-width:2px;transform:none;
