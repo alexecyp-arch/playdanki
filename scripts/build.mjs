@@ -158,7 +158,6 @@ const taskPage=await fs.readFile(oldTaskPage,'utf8');
 await fs.mkdir(new URL('dist/games/',root),{recursive:true});
 await fs.copyFile(new URL('dist/index.html',root),new URL('dist/games/index.html',root));
 const calendarHome=taskPage.replace('<head>','<head><base href="/temponotes/">');
-await fs.writeFile(new URL('dist/index.html',root),calendarHome);
 await fs.mkdir(new URL('dist/tempotasks/',root),{recursive:true});
 await fs.writeFile(new URL('dist/tempotasks/index.html',root),calendarHome);
 await fs.writeFile(oldTaskPage,'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>IMEROLOGIO</title><link rel="canonical" href="/tempotasks/"><script>location.replace("/tempotasks/"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=/tempotasks/"></head><body><a href="/tempotasks/">IMEROLOGIO</a></body></html>');

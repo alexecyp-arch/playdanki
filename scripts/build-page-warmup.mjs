@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 export async function buildPageWarmup(root) {
   const dist = new URL('dist/', root);
   // Signed-in navigation already warms private pages in iframes.
-  const routes = ['/', '/games/', '/weight-tracker/', '/books-read/'];
+  const routes = ['/tempotasks/', '/games/', '/weight-tracker/', '/books-read/'];
   const template = await fs.readFile(new URL('src/page-warmup.js', root), 'utf8');
   const manifest = JSON.stringify(['/games/']);
   const version = createHash('sha256').update(template + manifest).digest('hex').slice(0, 12);

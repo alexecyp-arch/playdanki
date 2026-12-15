@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const routes = new Map([
-    ['/', {id: 'notes', title: 'IMEROLOGIO'}],
+    ['/tempotasks/', {id: 'notes', title: 'IMEROLOGIO'}],
     ['/weight-tracker/', {id: 'weight', title: 'W LOGS'}],
     ['/books-read/', {id: 'planner', title: 'Books Read'}],
     ['/sleep-tracker/', {id: 'sleep', title: 'S LOGS', warm: false}],
@@ -13,8 +13,7 @@
   const homeGames='/games/';
   const canWarm = () => !document.hidden && !navigator.connection?.saveData &&
     !/(^|-)2g$/.test(navigator.connection?.effectiveType || '');
-  const canonical = path => path === '/tempotasks/' ? '/' : path;
-  const linkPath = link => link?.origin === location.origin ? canonical(link.pathname) : '';
+  const linkPath = link => link?.origin === location.origin ? link.pathname : '';
   function onIntent(prepareRoute) {
     const visit = event => {
       const link = event.target.closest?.(links);
@@ -39,7 +38,7 @@
     return;
   }
 
-  const hostPath = canonical(location.pathname.replace(/index\.html$/, ''));
+  const hostPath = location.pathname.replace(/index\.html$/, '');
   const host = routes.get(hostPath);
   if (!host && !document.querySelector('.home-page-links')) return;
   const frames = new Map();
@@ -210,7 +209,7 @@
     hide();
   });
   window.addEventListener('popstate', () => {
-    const path = canonical(location.pathname);
+    const path = location.pathname;
     if (path !== hostPath && routes.has(path)) {
       if (uid) display(path);
       else location.reload();
