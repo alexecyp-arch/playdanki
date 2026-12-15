@@ -41,6 +41,34 @@
   const hostPath = location.pathname.replace(/index\.html$/, '');
   const host = routes.get(hostPath);
   if (!host && !document.querySelector('.home-page-links')) return;
+  const notebook=document.getElementById('locked-dialog');
+  if(notebook){
+    const trigger=document.getElementById('home-locked');
+    let frame;
+    trigger.addEventListener('click',event=>{
+      event.preventDefault();
+      if(notebook.open)return;
+      frame=document.createElement('iframe');
+      frame.title='Locked notes';
+      frame.className='locked-frame';
+      frame.style.cssText='position:relative;display:block;width:100%;height:100%;border:0';
+      frame.src='/tempotasks/?locked';
+      notebook.append(frame);
+      notebook.showModal();
+    });
+    notebook.querySelector('button').onclick=()=>notebook.close();
+    notebook.oncancel=event=>{
+      if(frame?.contentDocument?.querySelector('#locked-panel:not([hidden])')){
+        event.preventDefault();
+        frame.contentDocument.querySelector('.locked-close').click();
+      }
+    };
+    notebook.onclose=()=>{frame?.remove();frame=null;trigger.focus({preventScroll:true});};
+    window.addEventListener('message',event=>{
+      if(frame&&event.source===frame.contentWindow&&event.origin===location.origin&&event.data?.type==='danki-locked-close')notebook.close();
+    });
+    window.addEventListener('danki-auth-clearing',()=>notebook.close());
+  }
   const frames = new Map();
   const style = document.createElement('style');
   style.textContent =

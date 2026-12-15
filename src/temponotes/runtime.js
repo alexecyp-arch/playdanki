@@ -4,10 +4,20 @@ import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firesto
 import {mount} from './ui.js';
 import {createCalendarStore} from './calendar-store.mjs';
 import {createNotesStore} from './notes-store.mjs';
+import {mountLocked} from './locked-ui.js';
 import {createLockedStore} from './locked-store.mjs';
 const config=JSON.parse(document.getElementById('auth-config').textContent);
 const app=initializeApp(config.firebase),auth=getAuth(app),db=sdk.getFirestore(app);
 const root=document.getElementById('root'),gate=document.getElementById('auth-gate'),status=document.getElementById('auth-status'),button=document.getElementById('sign-in'),navigation=document.getElementById('notes-navigation');
+const notebook=window.parent!==window&&window.frameElement?.classList.contains('locked-frame');
+const dismiss=()=>parent.postMessage({type:'danki-locked-close'},location.origin);
+if(notebook){
+  navigation.replaceChildren();
+  const exit=document.createElement('button');
+  exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Close locked notes');
+  exit.style.cssText='position:fixed;right:12px;top:10px;z-index:101;font-size:24px';
+  exit.onclick=dismiss;gate.append(exit);
+}
 let generation=0,dispose=()=>{},unmount=()=>{},loading,lockedStore;
 function clear(){window.dispatchEvent(new Event('danki-private-auth-clearing'));lockedStore?.dispose();lockedStore=null;++generation;loading?.abort();unmount();dispose();unmount=dispose=()=>{};root.replaceChildren();button.hidden=true;status.hidden=true;status.textContent='';gate.hidden=true;navigation.hidden=true;}
 beforeAuthStateChanged(auth,clear);
@@ -23,8 +33,14 @@ onAuthStateChanged(auth,async user=>{
   button.hidden=!!user;status.textContent=user?'':'Sign in to use your private tasks.';status.hidden=!!user;
   window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user){gate.hidden=false;navigation.hidden=false;return;}
   try{
+    if(notebook){
+      lockedStore=createLockedStore({auth,db,sdk,uid:user.uid});
+      unmount=mountLocked(navigation,lockedStore,dismiss);
+      const toggle=navigation.querySelector('#locked-toggle');
+      toggle.hidden=true;navigation.hidden=false;toggle.click();
+      return;
+    }
     const pending=createNotesStore({auth,db,sdk,uid:user.uid,signal:loading.signal,calendarOnly:true});
-    lockedStore=createLockedStore({auth,db,sdk,uid:user.uid});
     const calendar=createCalendarStore({auth,db,sdk,uid:user.uid});
     dispose=()=>calendar.dispose();
     const watchSchedules=listener=>{
@@ -32,7 +48,7 @@ onAuthStateChanged(auth,async user=>{
       void pending.then(store=>{if(active)stop=store.subscribeSchedules(listener);},()=>{});
       return()=>{active=false;stop();};
     };
-    unmount=mount(root,(...args)=>pending.then(store=>store.request(...args)),{visible:window.parent===window||!window.frameElement?.hidden,locked:lockedStore,calendar,watchSchedules});
+    unmount=mount(root,(...args)=>pending.then(store=>store.request(...args)),{visible:window.parent===window||!window.frameElement?.hidden,calendar,watchSchedules});
     navigation.hidden=false;
     const store=await pending;
     if(current!==generation){store.dispose();return;}

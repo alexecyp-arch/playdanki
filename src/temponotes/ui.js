@@ -1,6 +1,5 @@
 import {localDay} from './eternal.mjs';
 import {mountEternal} from './eternal-ui.js';
-import {mountLocked} from './locked-ui.js';
 import {daySlots,SLOTS_PER_DAY,slotTime as hourLabel} from './calendar-store.mjs';
 import {confirmDelete} from './confirm-delete.js';
 
@@ -99,7 +98,7 @@ function mountTemporaryNote(dialog,calendar,options){
  },{once:true});
 }
 
-export function mount(root,request,{visible=true,locked,calendar,watchSchedules}={}){
+export function mount(root,request,{visible=true,calendar,watchSchedules}={}){
  root.innerHTML=`
  <div class="temponote-workspace notes-only task-calendar"><main class="app">
   <h1 class="sr-only">IMEROLOGIO</h1>
@@ -165,7 +164,6 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  const controller=new AbortController(),options={signal:controller.signal};
  let selectedDay=today(),week='',days=[],schedules=[],slots=new Map(),unwatch=[],target=null,viewing=null,drag=null,touch=null,resize=null,paint=0,ignoreTouchClick=0,creating=false,disposed=false,syncing=false;
  const eternal=mountEternal(root,request,{getSchedules:()=>schedules,onChange:watchSchedules?()=>{}:refresh,colors:palette,defaultColor});
- const stopLocked=locked?mountLocked(document.getElementById('notes-navigation')||root,locked):()=>{};
  mountTemporaryNote($('.temporary-note'),calendar,options);
  const pendingLabels=new Set();
  function fitLabels(){
@@ -953,5 +951,5 @@ export function mount(root,request,{visible=true,locked,calendar,watchSchedules}
  markCurrentTime();
  const stopSchedules=watchSchedules?.(setSchedules);
  if(!watchSchedules)void refresh();
- return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);cancelAnimationFrame(labelFrame);labelObserver.disconnect();touch?.ghost?.remove();touch?.badge?.remove();resize?.badge?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();stopLocked();root.replaceChildren();};
+ return ()=>{disposed=true;stopSchedules?.();clearTimeout(clockTimer);clearTimeout(editTimer);stopDragScroll();cancelAnimationFrame(paint);cancelAnimationFrame(labelFrame);labelObserver.disconnect();touch?.ghost?.remove();touch?.badge?.remove();resize?.badge?.remove();controller.abort();unwatch.forEach(stop=>stop());eternal.dispose();root.replaceChildren();};
 }
