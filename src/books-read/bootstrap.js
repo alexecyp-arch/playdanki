@@ -1,6 +1,9 @@
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js';
 import {getAuth,onAuthStateChanged,beforeAuthStateChanged,GoogleAuthProvider,signInWithPopup} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-auth.js';
 import {getFirestore,doc,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
+import * as sdk from 'https://www.gstatic.com/firebasejs/13.0.0/firebase-firestore.js';
+import {createLockedStore} from '../temponotes/locked-store.mjs';
+import {unlockNotes} from '../temponotes/locked-crypto.mjs';
 import {localDay} from '../temponotes/eternal.mjs';
 import {confirmDelete} from '../temponotes/confirm-delete.js';
 import {bookTitles} from './catalog.mjs';
@@ -10,6 +13,58 @@ const app=initializeApp(JSON.parse($('auth-config').textContent).firebase),auth=
 const panel=$('book-log'),form=$('book-form'),title=$('book-title'),add=$('add-book'),past=$('past-reads'),list=$('books'),status=$('books-status'),signIn=$('sign-in');
 const importForm=$('book-import-form'),importText=$('book-import-text'),importButton=$('import-books');
 let session=null,midnightTimer;
+const erase=$('delete-all-books'),prompt=$('clear-books'),secret=$('clear-password'),proceed=$('clear-submit'),hint=$('clear-message');
+let attempt=null;
+function cancelErase(){
+ attempt?.store.dispose();attempt=null;secret.value='';prompt.close();
+}
+$('clear-cancel').onclick=cancelErase;
+prompt.oncancel=cancelErase;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelErase();});
+erase.onclick=()=>{
+ const account=session;
+ if(!account?.ready||account.saving||!account.rows.length||attempt)return;
+ const store=createLockedStore({auth,db,sdk,uid:account.uid});
+ const current=attempt={account,store,revision:account.revision};
+ proceed.disabled=true;proceed.textContent='Verify';
+ secret.parentElement.hidden=false;secret.disabled=false;secret.value='';
+ hint.textContent='Checking password settings…';prompt.showModal();secret.focus();
+ store.subscribe(state=>{
+  if(attempt!==current)return;
+  if(current.lock&&state.revision!==current.lock.revision){cancelErase();status.textContent='Locked Notes changed. Try again.';return;}
+  if(state.ready&&state.value){
+   if(!current.lock){current.lock=state;hint.textContent='';proceed.disabled=false;}
+  }else if(state.error||state.ready){
+   hint.textContent=state.error||'Set a password in Locked Notes first.';proceed.disabled=true;
+  }
+ });
+};
+$('clear-form').onsubmit=async event=>{
+ event.preventDefault();
+ const current=attempt;
+ if(!current?.lock||proceed.disabled||!active(current.account))return;
+ const {account,lock,revision}=current;
+ if(account.revision!==revision){cancelErase();status.textContent=changedList;return;}
+ if(!current.verified){
+  proceed.disabled=true;
+  const password=secret.value;secret.value='';
+  try{await unlockNotes(lock.value,password,account.uid);}
+  catch{
+   if(attempt===current){hint.textContent='Incorrect password. Try again.';proceed.disabled=false;secret.focus();}
+   return;
+  }
+  if(attempt!==current||!active(account))return;
+  current.verified=true;secret.disabled=true;secret.parentElement.hidden=true;
+  hint.textContent='Permanently delete all '+account.rows.length+' books? This cannot be undone.';
+  proceed.textContent='Delete all';proceed.disabled=false;$('clear-cancel').focus();
+  return;
+ }
+ cancelErase();
+ await updateBooks(account,(rows,version)=>{
+  if(version!==revision)throw Error(changedList);
+  return [];
+ },'Could not clear the list. Check your password again.',lock.revision);
+};
 for(const name of bookTitles){
  const option=document.createElement('option');option.value=name;$('book-suggestions').append(option);
 }
@@ -69,13 +124,14 @@ function paint(account,rows,revision,ready){
 }
 function controls(account){
  const disabled=!account.ready||account.saving;
- add.disabled=importButton.disabled=disabled;
+ add.disabled=importButton.disabled=disabled;erase.disabled=disabled||!account.rows.length;
  if(account.buttonsDisabled!==disabled||account.buttonCount!==list.children.length){
   for(const button of list.querySelectorAll('button'))button.disabled=disabled;
   account.buttonsDisabled=disabled;account.buttonCount=list.children.length;
  }
 }
 function clear(){
+ cancelErase();
  window.dispatchEvent(new Event('danki-private-auth-clearing'));
  session?.cancel.abort();session?.stop?.();session=null;clearTimeout(midnightTimer);
  panel.hidden=true;list.replaceChildren();title.value=importText.value='';add.disabled=importButton.disabled=true;
@@ -114,11 +170,15 @@ past.onclick=()=>{
  try{localStorage.setItem('danki:books-read:past:'+account.uid,String(account.past));}catch{}
 };
 const changedList='The book list changed. Please try again.';
-async function updateBooks(account,change,errorMessage){
+async function updateBooks(account,change,errorMessage,lockRevision=null){
  if(!active(account)||!account.ready||account.saving)return false;
  account.saving=true;controls(account);status.textContent='';
  try{
   const result=await runTransaction(db,async tx=>{
+   if(lockRevision!==null){
+    const lock=await tx.get(doc(db,'users',account.uid,'progress','locked-notes'));
+    if(!lock.exists()||lock.data().revision!==lockRevision)throw Error('Lock changed');
+   }
    const snapshot=await tx.get(account.ref);if(!active(account))throw Error('The account changed.');
    const data=snapshot.data(),previous=data?.revision??0,rows=change(readBooks(data),previous),revision=previous+1,value=JSON.stringify(rows);
    if(value.length>700000)throw Error('The book list is full.');

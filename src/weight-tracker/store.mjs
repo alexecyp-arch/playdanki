@@ -3,10 +3,41 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
  let active=true,ready=false,targetReady=false;
  const check=()=>{if(!active||auth.currentUser?.uid!==uid)throw Error('SIGN IN');};
  const ref=sdk.collection(db,'users',uid,'weights');
+ // Weigh-ins have immutable server timestamps. Keep corrections keyed by the original entry ID.
+ const editsRef=sdk.doc(db,'users',uid,'progress','weight-corrections');
+ let readings=[],edits={},editsReady=false;
+ const readEdits=snapshot=>snapshot.exists()?JSON.parse(snapshot.data().value):{};
+ function publish(){
+  onChange(readings.map(row=>Object.hasOwn(edits,row.id)?{...row,kg:edits[row.id]}:row));
+ }
+ const stopEdits=sdk.onSnapshot(editsRef,{includeMetadataChanges:true},snapshot=>{
+  if(!active||auth.currentUser?.uid!==uid||snapshot.metadata?.hasPendingWrites)return;
+  editsReady=!snapshot.metadata?.fromCache;
+  edits=readEdits(snapshot);publish();
+ },()=>{editsReady=false;if(active)onStatus('RETRY',false);});
+ async function correct(id,kg){
+  check();
+  if(!ready||!editsReady)throw Error('OFFLINE');
+  if(!readings.some(row=>row.id===id))throw Error('WEIGHT');
+  const entry=sdk.doc(db,'users',uid,'weights',id);
+  await sdk.runTransaction(db,async tx=>{
+   check();
+   const [original,snapshot]=await Promise.all([tx.get(entry),tx.get(editsRef)]);
+   check();
+   if(!original.exists())throw Error('WEIGHT');
+   const next=readEdits(snapshot);
+   if(kg===null)tx.delete(entry);
+   if(kg===null||kg===original.data().kg)delete next[id];
+   else next[id]=kg;
+   if(!snapshot.exists()&&!Object.keys(next).length)return;
+   tx.set(editsRef,{value:JSON.stringify(next),version:1,revision:(snapshot.exists()?snapshot.data().revision:0)+1,updatedAt:sdk.serverTimestamp()});
+  });
+  check();
+ }
  const stop=sdk.onSnapshot(sdk.query(ref,sdk.orderBy('recordedAt','asc')),{includeMetadataChanges:true},snapshot=>{
   if(!active||auth.currentUser?.uid!==uid)return;
   ready=!snapshot.metadata.fromCache;
-  onChange(snapshot.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>{const p=d.data();return {id:d.id,kg:p.kg,time:p.recordedAt?.toMillis()};}).filter(p=>Number.isFinite(p.time)));
+  readings=snapshot.docs.filter(d=>!d.metadata.hasPendingWrites).map(d=>{const p=d.data();return {id:d.id,kg:p.kg,time:p.recordedAt?.toMillis()};}).filter(p=>Number.isFinite(p.time));publish();
   onStatus(ready?'':'OFFLINE',ready);
  },()=>{if(active){ready=false;onStatus('RETRY',false);}});
  const targetRef=sdk.doc(db,'users',uid,'progress','weight-target');
@@ -32,7 +63,12 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
   async add(value,unit){check();const kg=kilograms(value,unit);if(kg===null)throw Error('WEIGHT');if(!ready)throw Error('OFFLINE');
    await sdk.addDoc(ref,{kg,recordedAt:sdk.serverTimestamp()});check();
   },
-  async remove(id){check();if(!ready)throw Error('OFFLINE');if(typeof id!=='string'||!/^[A-Za-z0-9]{20}$/.test(id))throw Error('WEIGHT');await sdk.deleteDoc(sdk.doc(db,'users',uid,'weights',id));check();},
+  async edit(id,value,unit){
+   const kg=kilograms(value,unit);
+   if(kg===null)throw Error('WEIGHT');
+   await correct(id,kg);
+  },
+  async remove(id){await correct(id,null);},
   async setTarget(value,unit){
    const empty=String(value).trim()==='',kg=empty?null:kilograms(value,unit);
    if(!empty&&kg===null)throw Error('WEIGHT');
@@ -50,6 +86,6 @@ export function createWeightStore({auth,db,sdk,uid,onChange,onStatus,onTarget=()
    await saveSettings({age});
    return age;
   },
-  dispose(){active=false;ready=targetReady=false;stop();stopTarget();}
+  dispose(){active=false;ready=targetReady=false;stop();stopTarget();stopEdits();}
  };
 }

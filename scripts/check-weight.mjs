@@ -4,7 +4,7 @@ import {createWeightStore} from '../src/weight-tracker/store.mjs';
 assert.equal(kilograms(100,'KG'),100);assert.equal(kilograms(100,'LB'),45.359237);assert(Math.abs(weight(45.359237,'LB')-100)<1e-10);
 for(const value of ['',0,-1,Infinity,NaN,'bad',1001])assert.equal(kilograms(value,'KG'),null);
 const data=chartData([{id:'b',kg:80,time:200},{id:'a',kg:81,time:100}]);assert.equal(data.points[0].id,'a');assert(data.y[0]<80&&data.y[1]>81);assert(chartData([{id:'a',kg:80,time:100}]).x[0]<100);assert.equal(chartData([]).points.length,0);
-let callback,targetCallback,stopped=false,rows,status,ready,writes=[];const auth={currentUser:{uid:'alice'}},sdk={doc:(db,...path)=>path,collection:(db,...path)=>path,query:(...args)=>args,orderBy:(...args)=>args,onSnapshot:(ref,options,cb)=>{if(ref.at(-1)==='weight-target')targetCallback=cb;else callback=cb;return ()=>stopped=true;},addDoc:async(ref,data)=>{writes.push({ref,data});},serverTimestamp:()=>({server:true})};
+let callback,targetCallback,editsCallback,stopped=false,rows,status,ready,writes=[];const auth={currentUser:{uid:'alice'}},sdk={doc:(db,...path)=>path,collection:(db,...path)=>path,query:(...args)=>args,orderBy:(...args)=>args,onSnapshot:(ref,options,cb)=>{if(ref.at(-1)==='weight-target')targetCallback=cb;else if(ref.at(-1)==='weight-corrections')editsCallback=cb;else callback=cb;return ()=>stopped=true;},addDoc:async(ref,data)=>{writes.push({ref,data});},serverTimestamp:()=>({server:true})};
 const store=createWeightStore({auth,db:{},sdk,uid:'alice',onChange:v=>rows=v,onStatus:(s,r)=>{status=s;ready=r;}});
 callback({metadata:{fromCache:true},docs:[]});await assert.rejects(store.add(80,'KG'),/OFFLINE/);assert(!ready);
 callback({metadata:{fromCache:false},docs:[]});assert(ready);for(let i=0;i<30;i++)await store.add(176.36980974790207,'LB');assert.equal(writes.length,30);assert(writes.every(w=>w.ref.join('/')==='users/alice/weights'&&Math.abs(w.data.kg-80)<1e-10&&w.data.recordedAt.server));
@@ -45,7 +45,21 @@ assert.equal(chartData([{id:'a',kg:80,time:100}],'KG',79.9).y[0],79.9);
 assert.equal(chartData([],'KG',70).y[0],70);
 const gain=chartData([{id:'a',kg:60,time:100}],'KG',70);assert(gain.y[0]<60&&gain.y[1]>70,'Gain targets keep recorded weights visible');
 assert.equal(chartData([],'LB',70).target,weight(70,'LB'));
-let removed; sdk.doc=(db,...path)=>path;sdk.deleteDoc=async ref=>removed=ref;await store.remove('a'.repeat(20));assert.deepEqual(removed,['users','alice','weights','a'.repeat(20)]);await assert.rejects(store.remove('../bob'),/WEIGHT/);auth.currentUser={uid:'bob'};await assert.rejects(store.setTarget(70,'KG'),/SIGN IN/);await assert.rejects(store.remove('a'.repeat(20)),/SIGN IN/);await assert.rejects(store.add(80,'KG'),/SIGN IN/);callback({metadata:{fromCache:false},docs:[]});assert.equal(rows.length,1,'Old account callbacks are ignored');store.dispose();assert(stopped);
+let removed,corrections;
+const originalId='a'.repeat(20);
+const editsSnapshot=()=>({metadata:{fromCache:false},exists:()=>!!corrections,data:()=>corrections});
+editsCallback(editsSnapshot());
+callback({metadata:{fromCache:false},docs:[{id:originalId,metadata:{},data:()=>({kg:80,recordedAt:{toMillis:()=>1000}})}]});
+sdk.runTransaction=async(db,fn)=>fn({
+ get:async ref=>ref.at(-1)===originalId?{exists:()=>true,data:()=>({kg:80})}:editsSnapshot(),
+ set:(ref,value)=>{assert.equal(ref.at(-1),'weight-corrections');corrections=value;},
+ delete:ref=>removed=ref
+});
+await store.edit(originalId,75,'KG');editsCallback(editsSnapshot());
+assert.deepEqual(rows,[{id:originalId,kg:75,time:1000}]);
+await assert.rejects(store.edit(originalId,0,'KG'),/WEIGHT/);
+await store.remove(originalId);assert.deepEqual(JSON.parse(corrections.value),{});
+assert.deepEqual(removed,['users','alice','weights','a'.repeat(20)]);await assert.rejects(store.remove('../bob'),/WEIGHT/);auth.currentUser={uid:'bob'};await assert.rejects(store.setTarget(70,'KG'),/SIGN IN/);await assert.rejects(store.remove('a'.repeat(20)),/SIGN IN/);await assert.rejects(store.add(80,'KG'),/SIGN IN/);callback({metadata:{fromCache:false},docs:[]});assert.equal(rows.length,1,'Old account callbacks are ignored');store.dispose();assert(stopped);
 console.log('Weight checks passed: exact units, chart bounds/order, 30 independent cloud entries, server timestamps, pending writes, offline and account separation.');
 
 const week=604800000,weights=[{id:'latest',kg:73,time:week},{id:'old',kg:80,time:0}];

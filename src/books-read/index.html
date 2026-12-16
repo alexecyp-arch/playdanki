@@ -39,6 +39,15 @@
         </form>
       </details>
       <ol id="books"></ol>
+      <button id="delete-all-books" type="button" disabled>Delete all books</button>
+      <dialog class="delete-confirm" id="clear-books" aria-labelledby="clear-title">
+        <h2 id="clear-title">Delete all books</h2>
+        <form id="clear-form">
+          <label>Locked Notes password<input id="clear-password" type="password" maxlength="1024" required autocomplete="off"></label>
+          <p role="status" id="clear-message"></p>
+          <div><button id="clear-cancel" type="button">Cancel</button><button id="clear-submit" type="submit" disabled>Verify</button></div>
+        </form>
+      </dialog>
     </section>
     <button id="sign-in" type="button" hidden>Sign in with Google</button>
     <p id="books-status" role="status">Loading…</p>

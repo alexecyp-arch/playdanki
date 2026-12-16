@@ -13,6 +13,11 @@ const notebook=window.parent!==window&&window.frameElement?.classList.contains('
 const dismiss=()=>parent.postMessage({type:'danki-locked-close'},location.origin);
 if(notebook){
   navigation.replaceChildren();
+  window.addEventListener('message',event=>{
+    if(event.source!==parent||event.origin!==location.origin||event.data?.type!=='danki-locked-open')return;
+    if(window.frameElement?.closest('dialog')?.open&&navigation.querySelector('#locked-panel')?.hidden)
+      navigation.querySelector('#locked-toggle').click();
+  });
   const exit=document.createElement('button');
   exit.type='button';exit.textContent='×';exit.setAttribute('aria-label','Close locked notes');
   exit.style.cssText='position:fixed;right:12px;top:10px;z-index:101;font-size:24px';
@@ -37,7 +42,8 @@ onAuthStateChanged(auth,async user=>{
       lockedStore=createLockedStore({auth,db,sdk,uid:user.uid});
       unmount=mountLocked(navigation,lockedStore,dismiss);
       const toggle=navigation.querySelector('#locked-toggle');
-      toggle.hidden=true;navigation.hidden=false;toggle.click();
+      toggle.hidden=true;navigation.hidden=false;
+      if(window.frameElement?.closest('dialog')?.open)toggle.click();
       return;
     }
     const pending=createNotesStore({auth,db,sdk,uid:user.uid,signal:loading.signal,calendarOnly:true});

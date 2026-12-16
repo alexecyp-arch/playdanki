@@ -45,16 +45,32 @@
   if(notebook){
     const trigger=document.getElementById('home-locked');
     let frame;
-    trigger.addEventListener('click',event=>{
-      event.preventDefault();
-      if(notebook.open)return;
+    function prepareNotebook(){
+      if(frame)return;
       frame=document.createElement('iframe');
       frame.title='Locked notes';
       frame.className='locked-frame';
       frame.style.cssText='position:relative;display:block;width:100%;height:100%;border:0';
       frame.src='/tempotasks/?locked';
       notebook.append(frame);
+    }
+    function discardNotebook(){
+      frame?.remove();frame=null;
+    }
+    window.addEventListener('danki-auth',event=>{
+      if(!event.detail||!canWarm())return;
+      const warm=()=>{if(uid===event.detail&&canWarm())prepareNotebook();};
+      if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1200});
+      else setTimeout(warm,100);
+    });
+    trigger.addEventListener('pointerenter',prepareNotebook);
+    trigger.addEventListener('focus',prepareNotebook);
+    trigger.addEventListener('click',event=>{
+      event.preventDefault();
+      if(notebook.open)return;
+      prepareNotebook();
       notebook.showModal();
+      frame.contentWindow.postMessage({type:'danki-locked-open'},location.origin);
     });
     notebook.querySelector('button').onclick=()=>notebook.close();
     notebook.oncancel=event=>{
@@ -63,11 +79,14 @@
         frame.contentDocument.querySelector('.locked-close').click();
       }
     };
-    notebook.onclose=()=>{frame?.remove();frame=null;trigger.focus({preventScroll:true});};
+    notebook.onclose=()=>{
+      if(frame?.contentDocument?.querySelector('#locked-panel')?.hidden!==true)discardNotebook();
+      trigger.focus({preventScroll:true});
+    };
     window.addEventListener('message',event=>{
       if(frame&&event.source===frame.contentWindow&&event.origin===location.origin&&event.data?.type==='danki-locked-close')notebook.close();
     });
-    window.addEventListener('danki-auth-clearing',()=>notebook.close());
+    window.addEventListener('danki-auth-clearing',()=>{discardNotebook();notebook.close();});
   }
   const frames = new Map();
   const style = document.createElement('style');

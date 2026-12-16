@@ -45,3 +45,8 @@ button:disabled{opacity:.55;cursor:default}
 .books-read-page .delete-confirm>div{display:flex;justify-content:flex-end;gap:8px}
 #sign-in{display:block;margin:auto}
 #books-status{margin:12px 0 0;color:#fff0d6;text-align:center;text-shadow:0 1px 3px #000;font-size:13px}
+
+#delete-all-books{display:block;margin:24px auto 8px}
+#clear-form label{display:block;margin-top:16px}
+#clear-password{display:block;width:100%;margin-top:8px;padding:10px;font-size:16px;background:#171410;color:white;border:1px solid #947451}
+#clear-form div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}

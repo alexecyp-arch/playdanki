@@ -15,12 +15,12 @@ function refreshChartSize(){
  if(chartSize!==currentChartSize()||chartDay!==new Date().toDateString())scheduleChart();
 }
 let store=null,entries=[],unit='KG',ready=false,saving=false,generation=0,selectedId=null,targetKg=null,heightM=null,bodyFatAge=null,targetReady=false;
-let historyEntries,historyUnit;
-const historyField=$('weight-history');
+const editor=$('edit-weight'),editValue=$('edit-value');
 function controls(){
  const disabled=!ready||saving||!navigator.onLine;
  $('add').disabled=disabled;$('remove').disabled=disabled||!selectedId;
- historyField.disabled=saving;
+ $('edit-save').disabled=disabled||!selectedId;
+ $('edit-cancel').disabled=editValue.disabled=saving;
  $('set-target').disabled=$('set-height').disabled=$('set-age').disabled=!targetReady||saving||!navigator.onLine;
 }
 function renderWeightSummary(){
@@ -39,28 +39,40 @@ function renderWeightSummary(){
   ? (heightM===null?'Set your height below to see BMI.':'Add a weight to see BMI.')
   : ['BMI = '+bmi.toFixed(1),fatLabel].filter(Boolean).join(', ');
 }
-function renderSelection(){
- if(historyEntries!==entries||historyUnit!==unit){
-  historyEntries=entries;historyUnit=unit;
-  const options=document.createDocumentFragment();
-  options.append(new Option('Weight history',''));
-  for(let i=entries.length-1;i>=0;i--){
-   const point=entries[i];
-   options.append(new Option(Number(weight(point.kg,unit).toFixed(2))+' '+unit+' · '+new Date(point.time).toLocaleString('en-GB'),point.id));
-  }
-  historyField.replaceChildren(options);historyField.hidden=!entries.length;
- }
- const selected=entries.find(p=>p.id===selectedId);
- if(!selected)selectedId=null;
- historyField.value=selectedId||'';
- $('selected-entry').hidden=!selected;
+function clearSelection(){
+ selectedId=null;editor.close();editValue.value='';$('edit-status').textContent='';
 }
 function selectWeight(id){
- selectedId=id||null;renderSelection();controls();
+ const row=entries.find(p=>p.id===id);
+ if(!row||saving)return false;
+ selectedId=id;
+ $('edit-date').textContent=new Date(row.time).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ $('edit-unit').textContent=unit;
+ editValue.max=$('weight').max;
+ editValue.value=Number(weight(row.kg,unit).toFixed(4));
+ controls();editor.showModal();editValue.focus();editValue.select();
 }
-historyField.onchange=()=>{selectWeight(historyField.value);scheduleChart();};
+editor.oncancel=event=>{if(saving)event.preventDefault();};
+editor.onclose=()=>{clearSelection();scheduleChart();};
+$('edit-cancel').onclick=()=>editor.close();
+async function saveEdit(remove){
+ if(!selectedId||saving||!ready||!store)return;
+ const current=generation;
+ saving=true;controls();$('edit-status').textContent=remove?'REMOVING':'SAVING';
+ try{
+  if(remove)await store.remove(selectedId);
+  else await store.edit(selectedId,editValue.value,unit);
+  if(current===generation)clearSelection();
+ }catch(error){
+  if(current===generation)$('edit-status').textContent=error.message==='WEIGHT'?'CHECK WEIGHT':'COULD NOT SAVE. TRY AGAIN.';
+ }finally{
+  if(current===generation){saving=false;controls();}
+ }
+}
+$('edit-form').onsubmit=event=>{event.preventDefault();void saveEdit(false);};
+$('remove').onclick=()=>saveEdit(true);
 function render(){
- renderSelection();
+ if(selectedId&&!saving&&!entries.some(p=>p.id===selectedId))clearSelection();
  const targetTime=forecastTargetTime(entries,targetKg);
  $('change-rate').hidden=targetKg===null;
  renderWeightSummary();
@@ -74,7 +86,7 @@ function clear(){generation++;store?.dispose();store=null;entries=[];selectedId=
 const clearAll=()=>{
  window.dispatchEvent(new Event('danki-private-auth-clearing'));
  $('change-rate').textContent='';
- clear();renderSelection();
+ clear();clearSelection();
 };
 beforeAuthStateChanged(auth,clearAll);window.addEventListener('pagehide',clearAll);window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('danki-private-auth',{detail:user?.uid||null}));if(!user)return;$('bmi-panel').hidden=false;const current=generation;$('auth-gate').hidden=true;$('weight-form').hidden=$('target-controls').hidden=false;
@@ -96,7 +108,6 @@ onAuthStateChanged(auth,user=>{clearAll();window.dispatchEvent(new CustomEvent('
 });
 for(const next of ['KG','LB'])$(next.toLowerCase()).addEventListener('click',()=>{const kg=kilograms($('weight').value,unit),target=kilograms($('target-weight').value,unit);unit=next;if(kg!==null)$('weight').value=Number(weight(kg,unit).toFixed(4));if(target!==null)$('target-weight').value=Number(weight(target,unit).toFixed(4));for(const id of ['weight','target-weight'])$(id).max=unit==='KG'?'1000':'2204.6226';$('target-unit').textContent=unit;$('kg').setAttribute('aria-pressed',String(unit==='KG'));$('lb').setAttribute('aria-pressed',String(unit==='LB'));render();});
 $('weight-form').addEventListener('submit',async event=>{event.preventDefault();if(saving||!store||!ready)return;const current=generation;saving=true;controls();$('status').textContent='SAVING';try{await store.add($('weight').value,unit);if(current!==generation)return;$('weight').value='';$('status').textContent='SAVED';}catch(error){if(current===generation)$('status').textContent=navigator.onLine?error.message==='WEIGHT'?'WEIGHT':'RETRY':'OFFLINE';}finally{if(current===generation){saving=false;controls();}}});
-$('remove').addEventListener('click',async()=>{if(saving||!store||!ready||!selectedId)return;const id=selectedId,current=generation;saving=true;controls();$('status').textContent='REMOVING';try{await store.remove(id);if(current!==generation)return;selectedId=null;$('status').textContent='REMOVED';render();}catch{if(current===generation)$('status').textContent=navigator.onLine?'RETRY':'OFFLINE';}finally{if(current===generation){saving=false;controls();}}});
 $('target-form').addEventListener('submit',async event=>{event.preventDefault();if(saving||!store||!targetReady)return;const current=generation,kg=$('target-weight').value.trim()===''?null:kilograms($('target-weight').value,unit);saving=true;controls();$('status').textContent='SAVING';try{await store.setTarget($('target-weight').value,unit);if(current!==generation)return;targetKg=kg;$('status').textContent='SAVED';render();}catch(error){if(current===generation)$('status').textContent=navigator.onLine?error.message==='WEIGHT'?'WEIGHT':'RETRY':'OFFLINE';}finally{if(current===generation){saving=false;controls();}}});
 $('height-form').addEventListener('submit',async event=>{
  event.preventDefault();
