@@ -1,0 +1,40 @@
+#shortcut-game[hidden],#shortcut-game [hidden]{display:none!important}
+#shortcut-game{display:grid;place-items:center;min-height:100svh;padding:125px 18px 150px;color:#faf8f3;outline:none;position:relative;z-index:1}
+#shortcut-game:fullscreen{background:#0e0d10;min-height:0;padding:16px;overflow:auto}
+#shortcut-game .sc-card{box-sizing:border-box;width:min(590px,100%);min-width:0;background:#131214f7;border:1px solid #66503a;padding:clamp(18px,4vw,36px);border-radius:8px;box-shadow:inset 0 1px #ffffff18,0 6px 0 #090809,0 14px 36px #0007;text-align:center}
+.sc-meter{display:flex;align-items:center;justify-content:space-between;font:700 13px/1.3 Arial,sans-serif;color:#e3c18e;text-transform:uppercase;letter-spacing:.06em}
+#sc-points{margin-left:5px;font-size:21px;color:#fff;font-variant-numeric:tabular-nums}
+.sc-track{height:3px;margin:12px 0 26px;background:#393431}
+.sc-track div{height:100%;background:#dfb478}
+#shortcut-game h2{margin:0 auto;font:700 clamp(24px,3vw,34px)/1.16 Arial,sans-serif;text-transform:none;text-wrap:balance;color:#fff}
+#sc-result{margin:12px 0;min-height:24px;color:#99dfae;font-size:17px}
+#sc-result:empty{display:none}
+#sc-result.miss{color:#ffb397}
+#shortcut-game :is(p,small){font:400 15px/1.5 Arial,sans-serif;color:#e1dddb;margin:8px 0}
+#shortcut-game small{display:block;color:#b9b3ad;font-size:12px;margin:18px 0 0}
+.sc-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin:24px auto 0}
+#shortcut-game button{cursor:pointer;touch-action:manipulation;font:700 13px/1.25 Arial,sans-serif;padding:12px 15px}
+#shortcut-game button:not(.again){background:#29282d;border:1px solid #555157;border-radius:4px;box-shadow:0 3px #09090a;color:#fff}
+#shortcut-game button:not(.again):hover{background:#3a383c}
+#shortcut-game #sc-stop{margin-top:16px;font-size:12px;padding:8px 14px}
+#sc-board{display:grid;gap:7px;margin:20px auto 5px}
+#sc-board>div{display:flex;justify-content:center;gap:5px}
+#shortcut-game #sc-board button{flex:1;min-width:0;padding:10px 0;font-size:13px}
+#shortcut-game #sc-board button[aria-pressed=true]{color:#ffe2ae;background:#55361f;border-color:#e4b372;transform:translateY(2px);box-shadow:none}
+@media(max-width:850px){
+ #shortcut-game{padding:184px 8px 220px}
+ #shortcut-game .sc-card{padding:18px 10px}
+ #sc-board>div{gap:3px}
+ #shortcut-game #sc-board button{font-size:11px}
+ #sc-board>div:nth-child(5) button:nth-child(4){flex:1.75!important}
+}
+
+#shortcut-game.sc-playing h2{display:grid;align-content:center;min-height:2.32em}
+#shortcut-game.sc-playing #sc-result{display:block;min-height:24px;margin:10px auto}
+#shortcut-game #sc-board button[aria-pressed=true]{outline:2px solid #ffd78a;outline-offset:-2px}
+@media(max-width:600px){
+ #shortcut-game.sc-playing h2{font-size:21px;min-height:3.48em}
+ #shortcut-game.sc-playing #sc-result{font-size:15px;margin:4px auto}
+ #shortcut-game .sc-track{margin-bottom:12px}
+ #shortcut-game{padding-top:155px}
+}

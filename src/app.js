@@ -179,7 +179,7 @@ StudyNavigation.install({next:nextCard,previous:previousCard,enabled:()=>practic
 function closeHistory(){history.hidden=true;today.setAttribute('aria-expanded','false')}
 function switchMode(name){reviewCursor=null;if(mode!==name)cardVoice();if(mode===name){state=read(active);render();return}mode=name;active=decks[name];preferredModes[active.section]=name;state=read(active);if(storageOK&&modeKeys[active.section]){try{localStorage.setItem(modeKeys[active.section],name)}catch{storageOK=false;warn()}}closeHistory();render()}
 for(const [name,b]of Object.entries(modeButtons))b.addEventListener('click',()=>switchMode(name));
-document.addEventListener('practice-section',e=>{if(e.detail!==active.section)cardVoice();reviewCursor=null;showRepetition(false);practiceActive=!e.detail.startsWith('arithmetic')&&!['programming','quant','digit-span'].includes(e.detail);showAllCardMonth();closeHistory();if(practiceActive){const next=preferredModes[e.detail];if(mode===next){state=read(active);render()}else switchMode(next)}});
+document.addEventListener('practice-section',e=>{if(e.detail!==active.section)cardVoice();reviewCursor=null;showRepetition(false);practiceActive=!e.detail.startsWith('arithmetic')&&!['programming','quant','digit-span','shortcuts'].includes(e.detail);showAllCardMonth();closeHistory();if(practiceActive){const next=preferredModes[e.detail];if(mode===next){state=read(active);render()}else switchMode(next)}});
 function skipKey(e){if(!practiceActive||document.body.matches('.private-route-open,.atlas-open,.timebox-open')||menuOpen()||e.ctrlKey||e.altKey||e.metaKey||e.isComposing)return;if(history.hidden&&DankiQuiz.selectKey(e,$('word-choices')))return;const next=e.code==='Space'||e.key===' '||e.key==='Enter';if(!next)return;const control=e.target.closest?.('input,textarea,select,[contenteditable="true"],summary,a,button');if(control&&control!==again)return;e.preventDefault();if(!e.repeat)nextCard()}
 document.addEventListener('keydown',skipKey);
 document.addEventListener('keydown',e=>{if(!practiceActive||menuOpen())return;if(e.key==='Escape'){closeHistory();today.focus({preventScroll:true})}});
@@ -195,5 +195,5 @@ const context=document.modelContext;if(context?.registerTool){const life=new Abo
 for(const [section,key]of Object.entries(modeKeys))try{const preferred=localStorage.getItem(key);if(Object.hasOwn(decks,preferred)&&decks[preferred].section===section)preferredModes[section]=preferred}catch{storageOK=false;warn()}
 // Each new visit opens German Words; choosing another mode still keeps its saved cards.
 preferredModes.german='words';
-const startSection=location.hash.slice(1);practiceActive=!['arithmetic','programming','quant','digit-span'].includes(startSection);mode=preferredModes[startSection]||preferredModes.german;active=decks[mode];state=read(active);render();scheduleMidnight();
+const startSection=location.hash.slice(1);practiceActive=!['arithmetic','programming','quant','digit-span','shortcuts'].includes(startSection);mode=preferredModes[startSection]||preferredModes.german;active=decks[mode];state=read(active);render();scheduleMidnight();
 })();
