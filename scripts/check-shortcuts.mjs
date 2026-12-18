@@ -11,6 +11,13 @@ assert.equal(keyboardCombo({ctrlKey:true,shiftKey:true,code:'Tab'}),'Ctrl+Shift+
 assert.equal(keyboardCombo({ctrlKey:true,code:'Digit5'}),'Ctrl+5');
 assert.equal(keyboardCombo({ctrlKey:true,code:'KeyL',key:'λ'}),'Ctrl+L');
 assert.equal(keyboardCombo({ctrlKey:true,code:'Equal'}),'Ctrl++');
+const pending=new Set(['Ctrl']);
+assert.equal(keyboardCombo({code:'Tab'},pending),'Ctrl+Tab');
+assert.equal(keyboardCombo({code:'Tab',shiftKey:true},pending),'Ctrl+Shift+Tab');
+assert.equal(keyboardCombo({code:'Tab'},['Shift','Ctrl']),'Ctrl+Shift+Tab');
+assert.equal(keyboardCombo({code:'Digit5'},pending),'Ctrl+5');
+assert.equal(keyboardCombo({code:'Tab'}),'Tab');
+assert.deepEqual([...pending],['Ctrl']);
 for(const [index,[question,primary,...alternatives]] of cards.entries()){
  assert.equal(round.index,index);
  assert.equal(answer(round,'Wrong').delta,-1);

@@ -123,8 +123,8 @@ for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')codes['Key'+c]=c;
 for(const c of '0123456789')codes['Digit'+c]=codes['Numpad'+c]=c;
 const modifiers=['Ctrl','Alt','Shift'];
 const combo=(keys,key)=>[...modifiers.filter(m=>keys.has(m)),key].join('+');
-export function keyboardCombo(event){
- const keys=new Set();
+export function keyboardCombo(event,pending=[]){
+ const keys=new Set(pending);
  if(event.ctrlKey)keys.add('Ctrl');
  if(event.altKey)keys.add('Alt');
  if(event.shiftKey)keys.add('Shift');
@@ -148,16 +148,17 @@ export function mount(root){
     <button class="again" id="sc-play">Start keyboard practice</button>
     <button id="sc-touch">Use on-screen keys</button>
    </div>
-   <small>Chrome for Windows · Keyboard practice needs full screen and keyboard permission.</small>
+   <small>Tap and release each key separately. Holding Ctrl can switch tabs.</small>
   </div>
   <div id="sc-practice" hidden>
    <p id="sc-help"></p>
+   <div id="sc-pending" aria-live="polite" hidden></div>
    <div id="sc-board" hidden></div>
    <button id="sc-stop">Exit practice</button>
   </div>
  </div>`;
  const $=id=>root.querySelector('#sc-'+id);
- let state=restore(),mode='idle',attempt=0,timer;
+ let state=restore(),mode='idle',attempt=0,timer,full=false;
  const held=new Set(),board=$('board');
  const current=()=>cards[state.order[state.index]];
  function render(feedback=''){
@@ -171,9 +172,15 @@ export function mount(root){
   $('result').textContent=playing&&state.correcting?(feedback||'Try again')+'  ·  '+formatted(current()[1]):feedback;
   $('result').classList.toggle('miss',playing&&state.correcting);
   board.hidden=mode!=='touch';
+  $('pending').hidden=mode!=='keys';
+ }
+ const down=new Set();
+ function showKeys(){
+  const names=modifiers.filter(m=>held.has(m));
+  $('pending').textContent=down.size?'Release '+[...down].join(' + '):names.length?names.join(' + ')+'  +  …':'';
  }
  function resetKeys(){
-  held.clear();
+  held.clear();down.clear();showKeys();
   for(const key of board.querySelectorAll('[aria-pressed=true]'))key.setAttribute('aria-pressed','false');
  }
  function refresh(){
@@ -209,45 +216,70 @@ export function mount(root){
  }
  function stop(){
   ++attempt;
-  if(mode==='keys'||mode==='starting')navigator.keyboard?.unlock?.();
+  if(full)navigator.keyboard?.unlock?.();
+  full=false;
   mode='idle';resetKeys();render();
   if(document.fullscreenElement===root)document.exitFullscreen().catch(()=>{});
  }
- function useBoard(reason=''){
+ function useBoard(){
   mode='touch';
-  $('help').textContent=reason+'Tap the keys below, one at a time.';
+  $('help').textContent='Tap the keys below, one at a time.';
   render();
  }
  $('stop').onclick=stop;
  $('touch').onclick=()=>useBoard();
  $('play').onclick=async()=>{
   if(mode!=='idle')return;
-  if(!navigator.keyboard?.lock||!root.requestFullscreen){useBoard('Keyboard capture unavailable. ');return;}
   const id=++attempt;
-  mode='starting';render('Allow keyboard access to begin');
-  try{
-   await root.requestFullscreen();
-   if(id!==attempt)return;
-   if(root.hidden||document.fullscreenElement!==root){stop();return;}
-   // Leave Escape to Chrome so the player can always exit.
-   await navigator.keyboard.lock(Object.keys(codes));
-   if(id!==attempt)return;
-   if(root.hidden||document.fullscreenElement!==root){stop();return;}
-   mode='keys';$('help').textContent='Press the shortcut  ·  Esc to exit';
-   root.focus({preventScroll:true});render();
-  }catch{
-   if(id!==attempt)return;
-   stop();useBoard('Keyboard capture unavailable. ');
+  mode='starting';
+  // Keep the game playable even when the browser denies full screen or keyboard lock.
+  try{await root.requestFullscreen();}catch{}
+  if(id!==attempt||root.hidden)return;
+  full=document.fullscreenElement===root;
+  mode='keys';
+  $('help').textContent='Tap one key at a time. Release it before pressing the next.';
+  render();root.focus({preventScroll:true});
+  if(full&&navigator.keyboard?.lock){
+   // Escape stays available. A successful request still cannot guarantee every shortcut.
+   const mods=['ControlLeft','ControlRight','AltLeft','AltRight','ShiftLeft','ShiftRight'];
+   try{await navigator.keyboard.lock([...Object.keys(codes),...mods]);}catch{}
   }
  };
+ function listening(event){
+  return mode==='keys'&&!root.hidden&&!document.hidden&&(!full||document.fullscreenElement===root)
+   &&root.contains(event.target)&&!document.querySelector('.games-menu[open],dialog[open]')
+   &&!document.body.matches('.private-route-open,.atlas-open,.timebox-open');
+ }
+ const modifier=key=>key==='Control'?'Ctrl':modifiers.includes(key)?key:null;
  window.addEventListener('keydown',event=>{
-  if(mode!=='keys'||document.fullscreenElement!==root||root.hidden||event.key==='Escape'||event.metaKey)return;
+  if(!listening(event)||event.metaKey||event.isComposing)return;
+  if(event.key==='Escape'){stop();return;}
   event.preventDefault();event.stopImmediatePropagation();
-  if(event.repeat||event.isComposing||['Shift','Control','Alt','AltGraph','Meta'].includes(event.key))return;
-  submit(keyboardCombo(event));
+  if(event.repeat||event.key==='AltGraph'||event.key==='Meta')return;
+  const name=modifier(event.key);
+  if(name){
+   if(down.has(name))return;
+   down.add(name);
+   if(held.has(name))held.delete(name);else held.add(name);
+   showKeys();return;
+  }
+  submit(keyboardCombo(event,held));
  },true);
+ window.addEventListener('keyup',event=>{
+  if(!listening(event))return;
+  const name=modifier(event.key);
+  if(!name)return;
+  event.preventDefault();
+  down.delete(name);showKeys();
+ },true);
+ function clearPending(){
+  if(mode==='keys')resetKeys();
+ }
+ window.addEventListener('blur',clearPending);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPending();});
+ root.addEventListener('focusout',event=>{if(!root.contains(event.relatedTarget))clearPending();});
  document.addEventListener('fullscreenchange',()=>{
-  if(document.fullscreenElement!==root&&(mode==='keys'||mode==='starting'))stop();
+  if(full&&document.fullscreenElement!==root)stop();
  });
  document.addEventListener('practice-section',event=>{if(event.detail!=='shortcuts')stop();else refresh();});
  window.addEventListener('danki-view-opening',stop);
